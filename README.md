@@ -547,6 +547,14 @@ ignored, and anything unusable is reported with its line number rather than
 silently dropped. Fronts already in the deck are skipped, so re-pasting a list
 is harmless.
 
+An optional third column is the card's example sentence, shown in italics under
+the answer. Start the back with the part of speech in brackets and the review
+card shows it as a label:
+
+```
+curb | (verb) To limit or reduce something unwanted. | I am trying to curb my late-night snacking habit.
+```
+
 ## Signing in
 
 The web app is behind a single account, using Auth.js (`next-auth` v5) with a
