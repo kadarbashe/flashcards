@@ -9,7 +9,7 @@ import { field, primaryButton } from "@/components/ui";
 const initialState: FormState = { ok: false, message: "" };
 
 const PLACEHOLDER = `bonjour\thello
-merci\tthank you
+curb\t(verb) to limit something\tI am trying to curb my snacking.
 # lines starting with # are ignored`;
 
 export function ImportForm({ deckId }: { deckId: string }) {
@@ -77,8 +77,9 @@ export function ImportForm({ deckId }: { deckId: string }) {
       </div>
 
       <p className="text-xs text-ink-muted">
-        One card per line: front, then the separator, then back. A line containing a tab
-        is always split on the tab.
+        One card per line: front, then the separator, then back. An optional third column
+        is an example sentence. Start the back with (verb) or (noun) to show it as a label.
+        A line containing a tab is always split on the tab.
       </p>
 
       {state.message !== "" && (

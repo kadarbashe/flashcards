@@ -17,6 +17,8 @@ export type SeparatorName = keyof typeof SEPARATORS;
 export interface ParsedCard {
   front: string;
   back: string;
+  /** A sentence using the word, from an optional third column. */
+  example?: string;
 }
 
 export interface SkippedLine {
@@ -82,7 +84,8 @@ export function parseCards(text: string, options: ParseOptions = {}): ParseResul
     }
 
     seen.add(key);
-    cards.push({ front, back });
+    const example = fields[2]?.trim() ?? "";
+    cards.push(example === "" ? { front, back } : { front, back, example });
   });
 
   return { cards, skipped };

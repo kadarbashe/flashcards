@@ -34,9 +34,24 @@ describe("parseCards", () => {
     assert.deepEqual(cards, [{ front: 'say "hi"', back: "greet" }]);
   });
 
-  it("ignores extra columns beyond front and back", () => {
-    const { cards, skipped } = parseCards("a\tb\tc\td");
+  it("reads a third column as the example", () => {
+    const { cards } = parseCards(
+      "curb | (verb) To limit something. | I am trying to curb my snacking.",
+      { separator: "pipe" },
+    );
+    assert.deepEqual(cards, [
+      { front: "curb", back: "(verb) To limit something.", example: "I am trying to curb my snacking." },
+    ]);
+  });
+
+  it("leaves the example off when the third column is blank", () => {
+    const { cards } = parseCards("a\tb\t   ");
     assert.deepEqual(cards, [{ front: "a", back: "b" }]);
+  });
+
+  it("ignores columns beyond the example", () => {
+    const { cards, skipped } = parseCards("a\tb\tc\td");
+    assert.deepEqual(cards, [{ front: "a", back: "b", example: "c" }]);
     assert.deepEqual(skipped, []);
   });
 
