@@ -207,6 +207,12 @@ const dailyWordSchema = new Schema(
     restoredOn: { type: String, default: null },
     /** The XP the restore cost, kept per row so a later price change leaves past ones alone. */
     restoreCost: { type: Number, default: 0, min: 0 },
+    /**
+     * The XP that not knowing the word took off, kept per row like the
+     * restore's. Zero when it was known, and on misses from before misses
+     * cost XP.
+     */
+    missCost: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true },
 );

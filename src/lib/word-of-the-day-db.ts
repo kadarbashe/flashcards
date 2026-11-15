@@ -6,6 +6,7 @@ import {
   inRestoreWindow,
   isDayKey,
   isWordResult,
+  missCost,
   monthOf,
   NO_REPEAT_DAYS,
   RESTORE_COST,
@@ -28,6 +29,8 @@ export interface DailyWordView {
   restored: boolean;
   /** The day the restore card was used, YYYY-MM-DD, or null. */
   restoredOn: string | null;
+  /** The XP not knowing it took off. Zero when it was known or not answered yet. */
+  missCost: number;
 }
 
 export interface WordOfTheDay {
@@ -52,6 +55,7 @@ type StoredWord = {
   deckName?: string | null;
   result?: string | null;
   restoredOn?: string | null;
+  missCost?: number | null;
 };
 
 function toView(word: StoredWord): DailyWordView {
@@ -63,6 +67,7 @@ function toView(word: StoredWord): DailyWordView {
     result: isWordResult(word.result) ? word.result : null,
     restored: typeof word.restoredOn === "string",
     restoredOn: typeof word.restoredOn === "string" ? word.restoredOn : null,
+    missCost: word.missCost ?? 0,
   };
 }
 
@@ -148,6 +153,16 @@ export async function restoreXpSpent(): Promise<number> {
   return row?.xp ?? 0;
 }
 
+/** XP that not knowing words took off, all time. It comes off the XP itself, level included. */
+export async function missXpLost(): Promise<number> {
+  await connectToDatabase();
+  const [row] = await DailyWord.aggregate<{ xp: number }>([
+    { $match: { missCost: { $gt: 0 } } },
+    { $group: { _id: null, xp: { $sum: "$missCost" } } },
+  ]);
+  return row?.xp ?? 0;
+}
+
 /** Today's word, the record and the recent history, on the player's calendar. */
 export async function getWordOfTheDay(
   timeZoneRaw: string,
@@ -160,7 +175,7 @@ export async function getWordOfTheDay(
   const [all, used] = await Promise.all([
     DailyWord.find()
       .sort({ day: -1 })
-      .select({ day: 1, front: 1, back: 1, deckName: 1, result: 1, restoredOn: 1 })
+      .select({ day: 1, front: 1, back: 1, deckName: 1, result: 1, restoredOn: 1, missCost: 1 })
       .lean(),
     restoresUsedIn(today),
   ]);
@@ -177,7 +192,12 @@ export async function getWordOfTheDay(
 }
 
 export type AnswerOutcome =
-  | { ok: true; record: WordRecord }
+  | {
+      ok: true;
+      record: WordRecord;
+      /** The XP a miss took off. Zero for a known word. */
+      missCost: number;
+    }
   | { ok: false; message: string };
 
 /**
@@ -185,12 +205,16 @@ export type AnswerOutcome =
  * word is still accepted, so a card opened just before midnight can be
  * answered just after it. An older day takes an answer only once a restore
  * card has brought it back.
+ *
+ * Any answer keeps the streak. A miss costs `MISS_COST` out of `xp`, the
+ * player's XP, or all of it when there is less.
  */
 export async function answerWordOfTheDay(
   day: unknown,
   result: unknown,
   timeZoneRaw: string,
   now: Date = new Date(),
+  xp = 0,
 ): Promise<AnswerOutcome> {
   if (!isDayKey(day) || !isWordResult(result)) {
     return { ok: false, message: "That answer could not be read." };
@@ -204,7 +228,8 @@ export async function answerWordOfTheDay(
   const filter = onTime
     ? { day, result: null }
     : { day, result: null, restoredOn: { $type: "string" as const } };
-  const updated = await DailyWord.updateOne(filter, { $set: { result, answeredAt: now } });
+  const cost = result === "missed" ? missCost(xp) : 0;
+  const updated = await DailyWord.updateOne(filter, { $set: { result, answeredAt: now, missCost: cost } });
   if (updated.modifiedCount === 0) {
     if (onTime) return { ok: false, message: "That word was already answered." };
     const row = await DailyWord.findOne({ day }).select({ result: 1 }).lean();
@@ -216,7 +241,7 @@ export async function answerWordOfTheDay(
     };
   }
 
-  return { ok: true, record: await readRecord(today) };
+  return { ok: true, record: await readRecord(today), missCost: cost };
 }
 
 export type RestoreOutcome =

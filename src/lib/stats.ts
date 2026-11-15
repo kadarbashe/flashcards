@@ -16,11 +16,14 @@ import {
 } from "@/lib/game";
 import { learnXp } from "@/lib/learn-db";
 import { readFreezes, settleFreezes } from "@/lib/streak-freeze-db";
-import { restoreXpSpent } from "@/lib/word-of-the-day-db";
+import { missXpLost, restoreXpSpent } from "@/lib/word-of-the-day-db";
 
 /** Everything the HUD and the home screen show about the player. */
 export interface PlayerStats {
-  /** All the XP ever earned. It sets the level, so spending XP never lowers it. */
+  /**
+   * All the XP ever earned, less what Word of the Day misses took. It sets the
+   * level, so spending XP never lowers it, but a miss can.
+   */
   xp: number;
   /** XP left to spend: everything earned, less what streak freezes and restore cards cost. */
   xpToSpend: number;
@@ -74,9 +77,10 @@ export async function setDailyGoal(goal: number): Promise<number> {
  * XP, level, today's count and the streak, all read from the answer history.
  *
  * Nothing here is stored as a running total: XP is the sum of what each answer
- * earned, plus each beaten boss and each word learned in Learn, so an undo -- which deletes the answer --
- * takes its XP back without any bookkeeping. Days are cut on the player's
- * calendar, not the server's.
+ * earned, plus each beaten boss and each word learned in Learn, less each Word
+ * of the Day you did not know, so an undo -- which deletes the answer -- takes
+ * its XP back without any bookkeeping. Days are cut on the player's calendar,
+ * not the server's.
  *
  * Reading the streak is also when held streak freezes get spent on days that
  * ended without the goal (see `settleFreezes`).
@@ -88,12 +92,13 @@ export async function getPlayerStats(
   const timeZone = safeTimeZone(timeZoneRaw);
   await connectToDatabase();
 
-  const [xpRows, beatenXp, learntXp, dayRows, goal, bought, restoreSpent] = await Promise.all([
+  const [xpRows, beatenXp, learntXp, missLost, dayRows, goal, bought, restoreSpent] = await Promise.all([
     ReviewLog.aggregate<{ xp: number }>([
       { $group: { _id: null, xp: { $sum: { $ifNull: ["$xp", XP_PER_ANSWER] } } } },
     ]),
     bossXp(),
     learnXp(),
+    missXpLost(),
     ReviewLog.aggregate<{ _id: string; count: number }>([
       { $match: { reviewedAt: { $gte: new Date(now.getTime() - HISTORY_DAYS * DAY_MS) } } },
       {
@@ -109,8 +114,9 @@ export async function getPlayerStats(
   ]);
 
   // Learn's XP adds to the level but never to the day's answers: the goal and
-  // the streak stay about reviewing.
-  const xp = (xpRows[0]?.xp ?? 0) + beatenXp + learntXp;
+  // the streak stay about reviewing. A miss never takes more than there was,
+  // but an undo afterwards can, so XP stops at zero.
+  const xp = Math.max(0, (xpRows[0]?.xp ?? 0) + beatenXp + learntXp - missLost);
   const counts = new Map(dayRows.map((row) => [row._id, row.count]));
   const today = dayKey(now, timeZone);
   const freezes = await settleFreezes(bought, counts, goal, today);

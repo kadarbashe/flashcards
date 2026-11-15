@@ -360,10 +360,15 @@ export async function saveBlitzScore(deckId: string, score: number): Promise<num
   return best;
 }
 
-/** Word of the Day: say whether you knew the word. Returns the updated record. */
+/**
+ * Word of the Day: say whether you knew the word. Returns the updated record.
+ * A miss costs XP, so the player's XP is read first.
+ */
 export async function answerDailyWord(day: string, result: WordResult): Promise<AnswerOutcome> {
   await requireSession();
-  const outcome = await answerWordOfTheDay(day, result, await requestTimeZone());
+  const timeZone = await requestTimeZone();
+  const xp = result === "missed" ? (await getPlayerStats(timeZone)).xp : 0;
+  const outcome = await answerWordOfTheDay(day, result, timeZone, new Date(), xp);
   if (outcome.ok) {
     revalidatePath("/");
     revalidatePath("/word");

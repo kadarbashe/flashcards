@@ -3,9 +3,12 @@
  * as a single flashcard. You say whether you knew it, and the days you knew it
  * and the days you missed it are kept.
  *
+ * The streak is about showing up: any answer keeps it, known or not. Not
+ * knowing the word costs XP instead (`MISS_COST`).
+ *
  * A day that went by without an answer can be restored: a restore card (three
  * a month, each paid for with XP) brings that day's word back to answer late.
- * Knowing it puts the day back in the streak, but it stays marked as restored.
+ * Answering it puts the day back in the streak, but it stays marked as restored.
  *
  * This file is the counting half, with no database, so it can be tested on
  * its own. Picking and saving the word lives in `word-of-the-day-db.ts`.
@@ -23,6 +26,14 @@ export const NO_REPEAT_DAYS = 30;
 
 /** What restoring a missed day costs, in XP. */
 export const RESTORE_COST = 1000;
+
+/** What saying you did not know the word costs, in XP. The streak is kept. */
+export const MISS_COST = 500;
+
+/** The XP a miss takes: its full cost, or all the XP left when there is less. */
+export function missCost(xp: number): number {
+  return Math.min(MISS_COST, Math.max(0, Math.floor(xp)));
+}
 
 /** Restore cards you get each calendar month. Unused ones do not carry over. */
 export const RESTORES_PER_MONTH = 3;
@@ -53,7 +64,7 @@ export interface WordRecord {
   knew: number;
   /** Days you missed it, all time. */
   missed: number;
-  /** Days in a row you knew it. Today not answered yet does not break it. */
+  /** Days in a row you answered, knowing the word or not. Today not answered yet does not break it. */
   streak: number;
   bestStreak: number;
   /** The last `CALENDAR_DAYS` days, oldest first, ending today. */
@@ -93,19 +104,16 @@ export function wordRecord(
 
   let knew = 0;
   let missed = 0;
-  const knewDays = new Map<string, number>();
+  const answeredDays = new Map<string, number>();
   for (const [day, result] of results) {
-    if (result === "knew") {
-      knew += 1;
-      knewDays.set(day, 1);
-    } else {
-      missed += 1;
-    }
+    if (result === "knew") knew += 1;
+    else missed += 1;
+    answeredDays.set(day, 1);
   }
 
-  // Same rule as the daily-goal streak, with a goal of one known word a day.
-  // A restored day that was known counts like any other.
-  const streak = streakFrom(knewDays, today, 1);
+  // Same rule as the daily-goal streak, with a goal of one answer a day. A
+  // miss still counts: you showed up. A restored day counts like any other.
+  const streak = streakFrom(answeredDays, today, 1);
 
   const days: string[] = [today];
   while (days.length < span) days.unshift(previousDay(days[0]));
