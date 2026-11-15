@@ -57,6 +57,11 @@ export function ImportForm({ deckId }: { deckId: string }) {
           </select>
         </label>
 
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-muted">
+          <input type="checkbox" name="known" className="h-4 w-4 accent-[#0b8a5a]" />
+          I already know these
+        </label>
+
         <label className="cursor-pointer rounded-full bg-surface-high px-4 py-2 text-sm font-bold text-ink transition hover:bg-border-subtle">
           Load a file
           <input
@@ -79,7 +84,8 @@ export function ImportForm({ deckId }: { deckId: string }) {
       <p className="text-xs text-ink-muted">
         One card per line: front, then the separator, then back. An optional third column
         is an example sentence. Start the back with (verb) or (noun) to show it as a label.
-        A line containing a tab is always split on the tab.
+        A line containing a tab is always split on the tab. New words wait in Learn; tick
+        &ldquo;I already know these&rdquo; to send them straight to review.
       </p>
 
       {state.message !== "" && (

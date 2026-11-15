@@ -13,6 +13,7 @@ import {
   FlameIcon,
   GearIcon,
   HelpIcon,
+  LearnIcon,
   MedalIcon,
   PlayIcon,
   SearchIcon,
@@ -36,6 +37,7 @@ import { getPlayerStats, type PlayerStats } from "@/lib/stats";
 import type { TierCounts } from "@/lib/collection";
 import { getCollectionCounts } from "@/lib/collection-db";
 import { formatDay, isSunday, weekStart } from "@/lib/game";
+import { getLearnSummary, type LearnSummary } from "@/lib/learn-db";
 import { localReminderTime } from "@/lib/reminders";
 import { vapidKeys } from "@/lib/reminders-db";
 import { getWordOfTheDay, type WordOfTheDay } from "@/lib/word-of-the-day-db";
@@ -56,13 +58,15 @@ export default async function Home() {
   let word: WordOfTheDay;
   let collection: TierCounts;
   let boss: BossScreen;
+  let learn: LearnSummary;
   try {
-    [decks, player, word, collection, boss] = await Promise.all([
+    [decks, player, word, collection, boss, learn] = await Promise.all([
       listDecks(),
       getPlayerStats(timeZone),
       getWordOfTheDay(timeZone),
       getCollectionCounts(),
       getBossScreen(timeZone),
+      getLearnSummary(timeZone),
     ]);
   } catch (error) {
     // Most likely no MONGODB_URI, a bad password, or an Atlas IP allow-list
@@ -193,6 +197,7 @@ export default async function Home() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <LearnTile summary={learn} />
         <WordTile word={word} />
         <BossTile screen={boss} />
         <RecapTile today={boss.today} week={player.week} />
@@ -241,6 +246,47 @@ export default async function Home() {
         <DeckForm />
       </section>
     </div>
+  );
+}
+
+/** The way into Learn, saying how many of today's new words are left. */
+function LearnTile({ summary }: { summary: LearnSummary }) {
+  const { left, doneToday, waitingAfter } = summary;
+  const words = (count: number) => `${count} new ${count === 1 ? "word" : "words"}`;
+
+  let headline = "No new words waiting";
+  let detail = "Save words from a video, then learn them here";
+  if (left > 0) {
+    headline = `${words(left)} to learn`;
+    detail = doneToday > 0 ? `${doneToday} learned today` : "Meet them, use them, then review them";
+  } else if (doneToday > 0) {
+    headline = `${doneToday} learned today`;
+    detail =
+      waitingAfter > 0
+        ? `${waitingAfter} more waiting, if you want more`
+        : "They come back for review tomorrow";
+  }
+
+  return (
+    <Link
+      href="/learn"
+      className={`anim-rise group flex items-center gap-4 rounded-3xl p-4 transition active:scale-[0.99] sm:p-5 ${
+        left > 0 ? "bg-surface-high ring-2 ring-good/60 hover:bg-surface-raised" : "bg-surface-raised hover:bg-surface-high"
+      }`}
+    >
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-surface-high text-good">
+        <LearnIcon className="h-8 w-8" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-extrabold tracking-wide text-gold uppercase">Learn</span>
+        <span className="block truncate text-lg font-extrabold">{headline}</span>
+        <span className="mt-0.5 block truncate text-sm text-ink-muted">{detail}</span>
+      </span>
+      <ChevronIcon
+        direction="right"
+        className="h-5 w-5 shrink-0 text-ink-muted transition group-hover:translate-x-0.5"
+      />
+    </Link>
   );
 }
 
@@ -529,6 +575,7 @@ function DeckTile({ deck, delay }: { deck: DeckSummary; delay: number }) {
             <div className="bg-[#0b8a5a]" style={{ flex: mastered / total }} />
             <div className="bg-[#d42f4f]" style={{ flex: deck.dueLearning / total }} />
             <div className="bg-[#2463d6]" style={{ flex: deck.dueNew / total }} />
+            <div className="bg-[#8b7be0]" style={{ flex: deck.toLearn / total }} />
           </div>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-paper-muted">
             <span>
@@ -540,6 +587,11 @@ function DeckTile({ deck, delay }: { deck: DeckSummary; delay: number }) {
             <span>
               <b className="text-[#1f4fb0]">{deck.dueNew}</b> new
             </span>
+            {deck.toLearn > 0 && (
+              <span>
+                <b className="text-[#5b4bb0]">{deck.toLearn}</b> to learn
+              </span>
+            )}
           </p>
         </div>
       )}
@@ -551,6 +603,14 @@ function DeckTile({ deck, delay }: { deck: DeckSummary; delay: number }) {
         >
           <PlayIcon className="h-5 w-5" />
           Play {due} {due === 1 ? "card" : "cards"}
+        </Link>
+      ) : deck.toLearn > 0 ? (
+        <Link
+          href="/learn"
+          className="inline-flex min-h-14 items-center justify-center gap-2.5 rounded-2xl bg-[#d5f7e8] text-base font-extrabold text-[#0b6a45] transition hover:bg-[#c2f1dc] active:scale-[0.98]"
+        >
+          <LearnIcon className="h-5 w-5" />
+          {deck.toLearn} waiting in Learn
         </Link>
       ) : (
         <p className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#d5f7e8] text-base font-extrabold text-[#0b6a45]">

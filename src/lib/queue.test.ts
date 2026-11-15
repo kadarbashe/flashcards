@@ -40,6 +40,10 @@ beforeEach(async () => {
   ]);
 });
 
+/**
+ * A deck of new cards. They are marked as already known, so they skip Learn
+ * and review serves them, which is what these tests are about.
+ */
 async function seedDeck(
   cards: number,
   deckFields: Record<string, unknown> = {},
@@ -50,6 +54,7 @@ async function seedDeck(
       deckId: deck._id,
       front: `front ${index + 1}`,
       back: `back ${index + 1}`,
+      skipLearn: true,
     })),
   );
   return String(deck._id);
@@ -488,13 +493,14 @@ describe("partial write safety", () => {
 describe("the counts add up", () => {
   /** new + learning + review + scheduled must always equal the card total. */
   function assertReconciles(deck: {
+    toLearn: number;
     dueNew: number;
     dueLearning: number;
     dueReview: number;
     scheduled: number;
     totalCards: number;
   }) {
-    const sum = deck.dueNew + deck.dueLearning + deck.dueReview + deck.scheduled;
+    const sum = deck.toLearn + deck.dueNew + deck.dueLearning + deck.dueReview + deck.scheduled;
     assert.equal(
       sum,
       deck.totalCards,
@@ -561,6 +567,22 @@ describe("the counts add up", () => {
     assertReconciles(deck);
   });
 
+  it("keeps words waiting in Learn in a bucket of their own, which review leaves alone", async () => {
+    const deckId = await seedDeck(1);
+    await Card.create({ deckId, front: "to learn", back: "waiting" });
+
+    const [deck] = await listDecks();
+    assert.equal(deck.toLearn, 1);
+    assert.equal(deck.dueNew, 1);
+    assertReconciles(deck);
+
+    const first = await getNextCard(deckId);
+    assert.equal(first.card?.front, "front 1");
+    assert.equal(first.counts.toLearn, 1);
+    await answerCard(first.card!.id, "easy");
+    assert.equal((await getNextCard(deckId)).card, null, "the word waiting in Learn is never served");
+  });
+
   it("matches between the deck list and the review queue", async () => {
     const deckId = await seedDeck(4);
     const { card } = await getNextCard(deckId);
@@ -570,6 +592,7 @@ describe("the counts add up", () => {
     const { counts } = await getNextCard(deckId);
 
     assert.equal(counts.newCards, deck.dueNew);
+    assert.equal(counts.toLearn, deck.toLearn);
     assert.equal(counts.learning, deck.dueLearning);
     assert.equal(counts.review, deck.dueReview);
     assert.equal(counts.scheduled, deck.scheduled);

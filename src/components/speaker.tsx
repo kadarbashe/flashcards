@@ -47,6 +47,22 @@ const player = createClipPlayer({ load: (url) => new Audio(url) });
 
 const noSubscribe = () => () => {};
 
+/**
+ * Read `text` aloud without a button, as when a word first appears in Learn:
+ * the AI voice's clip when there is one, otherwise the device's best voice.
+ * Call it from a tap's handler, since browsers only start audio after one.
+ */
+export function sayWord(text: string, aiVoice: boolean): void {
+  const words = aiVoice ? speakableText(text) : null;
+  if (!words) {
+    sayAloud(text);
+    return;
+  }
+  void player.play(words).result.then((outcome) => {
+    if (outcome === "failed") sayAloud(text);
+  });
+}
+
 /** For a speaker on a card's paper face. */
 export const cardSpeaker =
   "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#efeafe] text-[#5b4bb0] transition hover:bg-[#e4dcfd] active:scale-95 disabled:opacity-60";

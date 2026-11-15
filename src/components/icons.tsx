@@ -461,3 +461,14 @@ export function TrashIcon({ className }: IconProps) {
     </Line>
   );
 }
+
+/** A sprout, for Learn: a new word growing into one you know. */
+export function LearnIcon({ className }: IconProps) {
+  return (
+    <Line className={className}>
+      <path d="M12 21v-9" />
+      <path d="M12 12c0-4 2.7-6.5 7-6.5 0 4.2-2.7 6.5-7 6.5z" />
+      <path d="M12 14.5c0-3.3-2.2-5.5-6-5.5 0 3.5 2.3 5.5 6 5.5z" />
+    </Line>
+  );
+}

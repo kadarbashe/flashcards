@@ -16,6 +16,22 @@ import {
 } from "@/lib/decks";
 import { addCardsToDeck } from "@/lib/cards";
 import { parseCards, SEPARATORS, type SeparatorName } from "@/lib/import";
+import type { LearnTask } from "@/lib/learn";
+import {
+  checkLearnSentence,
+  getLearnScreen,
+  learnMore,
+  prepareLessons,
+  recordTask,
+  replaceExample,
+  setNewWordsPerDay,
+  skipLearning,
+  type ExampleOutcome,
+  type LearnScreen,
+  type PrepareOutcome,
+  type SentenceOutcome,
+  type TaskOutcome,
+} from "@/lib/learn-db";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import {
   isDeviceSubscription,
@@ -168,15 +184,21 @@ export async function importCards(
     };
   }
 
-  const result = await addCardsToDeck(id, cards);
+  const known = formData.get("known") === "on";
+  const result = await addCardsToDeck(id, cards, { known });
   if (!result.ok) {
     return { ok: false, message: "That deck no longer exists." };
   }
 
   revalidatePath("/");
+  revalidatePath("/learn");
   revalidatePath(`/decks/${id}`);
 
-  const parts = [`Added ${result.added} ${result.added === 1 ? "card" : "cards"}.`];
+  const parts = [
+    `Added ${result.added} ${result.added === 1 ? "card" : "cards"}${
+      result.added > 0 ? (known ? ", straight to review" : " to learn") : ""
+    }.`,
+  ];
   if (result.duplicatesInDeck > 0) {
     parts.push(`${result.duplicatesInDeck} already in the deck.`);
   }
@@ -218,7 +240,8 @@ export async function createCard(
     return { ok: false, message: "That question is already in this deck." };
   }
 
-  return { ok: true, message: "Card added." };
+  revalidatePath("/learn");
+  return { ok: true, message: "Card added. It waits in Learn." };
 }
 
 function describeSkipped(entry: { line: number; text: string; reason: string }): string {
@@ -390,6 +413,68 @@ export async function answerBossFight(
     revalidatePath("/boss");
   }
   return outcome;
+}
+
+/** Learn: write the sentences today's words still need. Returns the day's words with them. */
+export async function prepareLearnSession(): Promise<PrepareOutcome> {
+  await requireSession();
+  return prepareLessons(await requestTimeZone());
+}
+
+/**
+ * Learn: save one task's result. Finishing a word's last task moves it into
+ * review, which changes the deck counts and the collection.
+ */
+export async function answerLearnTask(cardId: string, task: LearnTask, passed: boolean): Promise<TaskOutcome> {
+  await requireSession();
+  const outcome = await recordTask(cardId, task, passed, await requestTimeZone());
+  if (outcome.ok && outcome.finished) {
+    revalidatePath("/");
+    revalidatePath("/collection");
+    revalidatePath("/decks/[id]", "page");
+  }
+  return outcome;
+}
+
+/** Learn: the AI's verdict on a sentence of your own. */
+export async function checkLearnWriting(cardId: string, sentence: string): Promise<SentenceOutcome> {
+  await requireSession();
+  return checkLearnSentence(cardId, sentence);
+}
+
+/** Learn: a new sentence in place of one that is wrong. */
+export async function replaceLearnExample(cardId: string, index: number): Promise<ExampleOutcome> {
+  await requireSession();
+  return replaceExample(cardId, index);
+}
+
+export type LearnScreenOutcome = { ok: true; screen: LearnScreen } | { ok: false; message: string };
+
+/**
+ * Learn: "I already know this". The word goes to review as a new card, and the
+ * next word waiting takes its place today.
+ */
+export async function skipLearnWord(cardId: string): Promise<LearnScreenOutcome> {
+  await requireSession();
+  const deckId = await skipLearning(cardId);
+  if (!deckId) return { ok: false, message: "That word is not waiting in Learn any more." };
+  revalidatePath("/");
+  revalidatePath(`/decks/${deckId}`);
+  return { ok: true, screen: await getLearnScreen(await requestTimeZone()) };
+}
+
+/** Learn: more words for today, past the day's limit. */
+export async function learnMoreWords(): Promise<LearnScreen> {
+  await requireSession();
+  return learnMore(await requestTimeZone());
+}
+
+/** Learn: the number of new words a day. Returns the day's words, which a higher number adds to. */
+export async function updateNewWordsPerDay(count: number): Promise<LearnScreen> {
+  await requireSession();
+  await setNewWordsPerDay(count);
+  revalidatePath("/");
+  return getLearnScreen(await requestTimeZone());
 }
 
 /**

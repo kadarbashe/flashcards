@@ -166,6 +166,17 @@ describe("addCardsToDeck", () => {
     assert.match(result.rejected[0].reason, /2000 characters/);
   });
 
+  it("marks known words to skip Learn", async () => {
+    const deckId = await seedDeck();
+    await addCardsToDeck(deckId, [{ front: "a", back: "b" }]);
+    await addCardsToDeck(deckId, [{ front: "c", back: "d" }], { known: true });
+    const cards = await Card.find({}).sort({ front: 1 }).lean();
+    assert.deepEqual(
+      cards.map((card) => card.skipLearn),
+      [false, true],
+    );
+  });
+
   it("gives new cards a fresh scheduling state", async () => {
     const deckId = await seedDeck();
     await addCardsToDeck(deckId, [{ front: "hola", back: "hello" }]);
@@ -211,6 +222,21 @@ describe("POST /api/decks/[deck]/cards", () => {
     assert.equal(body.added, 2);
     assert.equal(body.cards.length, 2);
     assert.equal(body.deck.id, deckId);
+  });
+
+  it("sends new cards to Learn, unless the batch says they are known", async () => {
+    const deckId = await seedDeck();
+    await postCards(jsonRequest({ cards: [{ front: "hola", back: "hello" }] }), context(deckId));
+    await postCards(jsonRequest({ known: true, cards: [{ front: "adios", back: "bye" }] }), context(deckId));
+
+    const cards = await Card.find({}).sort({ front: 1 }).lean();
+    assert.deepEqual(
+      cards.map((card) => [card.front, card.skipLearn]),
+      [
+        ["adios", true],
+        ["hola", false],
+      ],
+    );
   });
 
   it("takes a bare array too", async () => {

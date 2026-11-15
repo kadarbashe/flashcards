@@ -2,7 +2,7 @@
  * The weekly recap: what a week of play added up to, Monday to Sunday.
  *
  * Nothing is stored for it. It is read back from the answer history, the
- * cards, Word of the Day and the bosses, so any past week can be shown, and
+ * cards, Word of the Day, the bosses and Learn, so any past week can be shown, and
  * an undone answer drops out of it like it drops out of the XP.
  *
  * This file is the counting, with no database, so it can be tested on its
@@ -52,7 +52,7 @@ export interface Recap {
   /** The streak at the end of the week, or now for this week. */
   streak: number;
   bestCombo: number;
-  /** Cards that graduated: their bronze medal. */
+  /** Cards that graduated, from review's learning ladder or from Learn: their bronze medal. */
   learned: number;
   silver: number;
   gold: number;
@@ -148,6 +148,8 @@ export interface WeekInput {
   videos: number;
   words: ReadonlyArray<{ result: WordResult | null }>;
   bosses: ReadonlyArray<{ front: string; xp: number }>;
+  /** Words finished in Learn this week, with the XP each earned. */
+  learnt: ReadonlyArray<{ xp: number }>;
   toughest: { front: string; lapses: number } | null;
   streak: number;
   deckNames: ReadonlyMap<string, string>;
@@ -168,6 +170,7 @@ export function summarizeWeek(input: WeekInput): Recap {
     if (answer.elapsedMs && answer.elapsedMs > 0) spentMs += Math.min(answer.elapsedMs, MAX_CARD_MS);
   }
   for (const boss of input.bosses) xp += boss.xp;
+  for (const word of input.learnt) xp += word.xp;
 
   const days: RecapDay[] = Array.from({ length: 7 }, (_, index) => {
     const day = addDays(monday, index);
@@ -190,6 +193,7 @@ export function summarizeWeek(input: WeekInput): Recap {
   }
 
   const answered = input.words.filter((word) => word.result !== null);
+  const medals = medalsWon(answers);
   const change =
     input.previousAnswers > 0
       ? Math.round(((answers.length - input.previousAnswers) / input.previousAnswers) * 100)
@@ -208,7 +212,10 @@ export function summarizeWeek(input: WeekInput): Recap {
     goal,
     streak: input.streak,
     bestCombo: bestCombo(answers.map((answer) => answer.at)),
-    ...medalsWon(answers),
+    ...medals,
+    // A word learned in Learn graduates without an answer, so it is counted
+    // here. It never walks the ladder too, so nothing is counted twice.
+    learned: medals.learned + input.learnt.length,
     added: input.added,
     videos: input.videos,
     word: { knew: answered.filter((word) => word.result === "knew").length, answered: answered.length },
@@ -221,5 +228,11 @@ export function summarizeWeek(input: WeekInput): Recap {
 
 /** Whether the week had anything in it at all. */
 export function isQuietWeek(recap: Recap): boolean {
-  return recap.answers === 0 && recap.added === 0 && recap.word.answered === 0 && recap.bosses.length === 0;
+  return (
+    recap.answers === 0 &&
+    recap.added === 0 &&
+    recap.learned === 0 &&
+    recap.word.answered === 0 &&
+    recap.bosses.length === 0
+  );
 }

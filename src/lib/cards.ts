@@ -87,6 +87,14 @@ async function findDeck(idOrName: string) {
   return Deck.findOne({ name: idOrName.trim() }).lean();
 }
 
+export interface AddCardsOptions {
+  /**
+   * The words are already known: they skip Learn and go straight to review's
+   * learning ladder. Otherwise every new card waits in Learn first.
+   */
+  known?: boolean;
+}
+
 /**
  * Add cards to a deck, from any source.
  *
@@ -97,6 +105,7 @@ async function findDeck(idOrName: string) {
 export async function addCardsToDeck(
   deckIdOrName: string,
   values: unknown[],
+  options: AddCardsOptions = {},
 ): Promise<AddCardsOutcome> {
   await connectToDatabase();
 
@@ -138,6 +147,7 @@ export async function addCardsToDeck(
             front: card.front,
             back: card.back,
             example: card.example ?? "",
+            skipLearn: options.known === true,
           })),
         )
       : [];

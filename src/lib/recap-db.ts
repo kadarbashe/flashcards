@@ -1,5 +1,5 @@
 import { connectToDatabase } from "@/lib/db/connect";
-import { Boss, Card, DailyWord, Deck, ReviewLog, Transcript } from "@/lib/db/models";
+import { Boss, Card, DailyWord, Deck, Learning, ReviewLog, Transcript } from "@/lib/db/models";
 import {
   addDays,
   dayKey,
@@ -68,7 +68,7 @@ export async function getRecap(
   };
 
   await connectToDatabase();
-  const [logs, cards, videos, words, bosses, decks, goal, dayRows, first, freezes] = await Promise.all([
+  const [logs, cards, videos, words, bosses, learnt, decks, goal, dayRows, first, freezes] = await Promise.all([
     ReviewLog.find({ reviewedAt: { $gte: from, $lt: to } })
       .select({ cardId: 1, deckId: 1, grade: 1, before: 1, intervalDaysAfter: 1, reviewedAt: 1, elapsedMs: 1, xp: 1 })
       .lean(),
@@ -76,6 +76,7 @@ export async function getRecap(
     Transcript.find({ updatedAt: { $gte: from, $lt: to } }).select({ videoId: 1, updatedAt: 1 }).lean(),
     DailyWord.find({ day: { $gte: monday, $lte: sunday } }).select({ result: 1 }).lean(),
     Boss.find({ defeatedOn: { $gte: monday, $lte: sunday } }).sort({ defeatedOn: 1 }).select({ front: 1, xp: 1 }).lean(),
+    Learning.find({ finishedOn: { $gte: monday, $lte: sunday } }).select({ xp: 1 }).lean(),
     Deck.find().select({ name: 1 }).lean(),
     getDailyGoal(),
     ReviewLog.aggregate<{ _id: string; count: number }>([
@@ -141,6 +142,7 @@ export async function getRecap(
       .size,
     words: words.map((word) => ({ result: isWordResult(word.result) ? word.result : null })),
     bosses: bosses.map((boss) => ({ front: boss.front, xp: boss.xp ?? 0 })),
+    learnt: learnt.map((word) => ({ xp: word.xp ?? 0 })),
     toughest: hardest && hardestCard ? { front: hardestCard.front, lapses: hardest.lapses } : null,
     streak,
     deckNames: new Map(decks.map((deck) => [String(deck._id), deck.name])),

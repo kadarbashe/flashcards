@@ -13,6 +13,7 @@ import {
   CloseIcon,
   HelpIcon,
   HomeIcon,
+  LearnIcon,
   PlusIcon,
   SearchIcon,
   SignOutIcon,
@@ -25,11 +26,11 @@ import { SoundChoices } from "@/components/sound-menu";
 import { iconButton, secondaryButton } from "@/components/ui";
 
 /**
- * Screens without the bar: signing in, the games, and the word finder's chat,
- * which fill the screen and have their own way back. The chat keeps the
- * bottom of the screen for its box to type in.
+ * Screens without the bar: signing in, the games, Learn, and the word finder's
+ * chat, which fill the screen and have their own way back. The chat and Learn
+ * keep the bottom of the screen for typing.
  */
-const HIDDEN = /^\/(login|offline|find)(\/|$)|^\/decks\/[^/]+\/(review|practice|blitz)(\/|$)/;
+const HIDDEN = /^\/(login|offline|find|learn)(\/|$)|^\/decks\/[^/]+\/(review|practice|blitz)(\/|$)/;
 
 const TABS = [
   {
@@ -134,6 +135,15 @@ export function TabBar() {
         <div className={sheetBody}>
           <SheetTitle title="More" onClose={close} />
           <ul className="space-y-1">
+            <li>
+              <Link href="/learn" onClick={close} className={row}>
+                <LearnIcon className="h-5 w-5 text-good" />
+                <span>
+                  <span className="block font-bold">Learn</span>
+                  <span className="block text-xs text-ink-muted">Today&apos;s new words, before they go to review</span>
+                </span>
+              </Link>
+            </li>
             <li>
               <Link href="/find" onClick={close} className={row}>
                 <SearchIcon className="h-5 w-5 text-easy" />

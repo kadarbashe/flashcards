@@ -66,11 +66,12 @@ export async function addWordToDeck(input: WordCardInput): Promise<AddWordOutcom
   if (result.added === 0) return { ok: false, message: `“${front}” is already in ${result.deck.name}.` };
 
   revalidatePath("/");
+  revalidatePath("/learn");
   revalidatePath(`/decks/${result.deck.id}`);
   const [card] = result.cards;
   return {
     ok: true,
-    message: `Added to ${result.deck.name}.`,
+    message: `Added to ${result.deck.name}. It waits in Learn.`,
     card: { id: card.id, deckId: result.deck.id, front: card.front, back: card.back },
   };
 }

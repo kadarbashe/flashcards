@@ -6,6 +6,7 @@ import type { InferSchemaType, Model } from "mongoose";
 const { Schema, model, models } = mongoose;
 
 import { DEFAULT_DAILY_GOAL, MAX_DAILY_GOAL, MIN_DAILY_GOAL, XP_PER_ANSWER } from "@/lib/game";
+import { DEFAULT_NEW_WORDS, LEARN_TASKS, MAX_NEW_WORDS, MIN_NEW_WORDS } from "@/lib/learn";
 import { DEFAULT_CONFIG, GRADES } from "@/lib/srs/types";
 import { WORD_RESULTS } from "@/lib/word-of-the-day";
 
@@ -13,9 +14,8 @@ import { WORD_RESULTS } from "@/lib/word-of-the-day";
  * Deck settings that feed the scheduler. Only the knobs worth exposing per
  * deck live here; the rest come from DEFAULT_CONFIG.
  *
- * There is deliberately no daily cap on new cards: this app reviews words that
- * were already learned elsewhere, so holding them back would just keep known
- * words out of rotation.
+ * The limit on new words a day is not here: it belongs to Learn, across every
+ * deck, and lives on the profile.
  */
 const deckSchema = new Schema(
   {
@@ -50,6 +50,13 @@ const profileSchema = new Schema(
     },
     /** The day (YYYY-MM-DD) the last evening reminder went out, so it goes once a day. */
     lastReminderDay: { type: String, default: null },
+    /** New words a day in Learn, across every deck. */
+    newWordsPerDay: {
+      type: Number,
+      default: DEFAULT_NEW_WORDS,
+      min: MIN_NEW_WORDS,
+      max: MAX_NEW_WORDS,
+    },
   },
   { timestamps: true },
 );
@@ -76,6 +83,27 @@ streakFreezeSchema.index(
   { unique: true, partialFilterExpression: { usedOn: { $type: "string" } } },
 );
 
+/**
+ * What the AI wrote to learn a word from, saved on its card the first time a
+ * Learn session needs it (see `Lesson` in src/lib/learn.ts).
+ */
+const lessonSchema = new Schema(
+  {
+    examples: {
+      type: [{ _id: false, text: { type: String, required: true }, form: { type: String, required: true } }],
+      default: [],
+    },
+    misuses: { type: [String], default: [] },
+    partners: { type: [String], default: [] },
+    confuseWith: {
+      type: new Schema({ word: { type: String, required: true }, note: { type: String, required: true } }, { _id: false }),
+      default: null,
+    },
+    madeAt: { type: Date, default: () => new Date() },
+  },
+  { _id: false },
+);
+
 const cardSchema = new Schema(
   {
     deckId: { type: Schema.Types.ObjectId, ref: "Deck", required: true, index: true },
@@ -83,6 +111,14 @@ const cardSchema = new Schema(
     back: { type: String, required: true, trim: true },
     /** A sentence using the word, e.g. the line of a video it was picked from. Optional. */
     example: { type: String, default: "", trim: true },
+    /**
+     * Already known, so it skips Learn: a new card goes straight to review's
+     * learning ladder. Set by "I already know this", the import's "I already
+     * know these", or `known` on the API. A new card without it waits in Learn.
+     */
+    skipLearn: { type: Boolean, default: false },
+    /** Sentences to learn the word from. Null until a Learn session asks for them. */
+    lesson: { type: lessonSchema, default: null },
 
     // --- scheduling state, mirroring ReviewState in src/lib/srs/types.ts ---
     state: {
@@ -221,6 +257,36 @@ const bossSchema = new Schema(
 bossSchema.index({ defeatedOn: -1 });
 
 /**
+ * A word in Learn: one row per card, from the day it is picked for a session
+ * until long after it is learned. The word is copied onto the row, like a
+ * boss's, so the recap still reads right after the card is edited or deleted,
+ * and the XP it earned stays on the row the way an answer's stays on its
+ * history row.
+ */
+const learningSchema = new Schema(
+  {
+    cardId: { type: Schema.Types.ObjectId, ref: "Card", required: true, unique: true },
+    deckId: { type: Schema.Types.ObjectId, ref: "Deck", required: true },
+    front: { type: String, required: true },
+    /** The day it was picked, YYYY-MM-DD on the player's calendar. */
+    pickedOn: { type: String, required: true },
+    /** Tasks passed, in order. */
+    passed: { type: [{ type: String, enum: [...LEARN_TASKS] }], default: [] },
+    /** One entry per miss, naming the task. */
+    misses: { type: [{ type: String, enum: [...LEARN_TASKS] }], default: [] },
+    /** The day the last task was passed, or null while it is being learned. */
+    finishedOn: { type: String, default: null },
+    /** XP the word earned when it was learned. */
+    xp: { type: Number, default: 0 },
+  },
+  { timestamps: true },
+);
+
+// Today's words: the ones not finished, and the ones picked or finished today.
+learningSchema.index({ finishedOn: 1 });
+learningSchema.index({ pickedOn: 1 });
+
+/**
  * A phone or browser that turned reminders on. One row per push subscription:
  * the endpoint is the address the browser's push service gave it, and the
  * keys encrypt what is sent there.
@@ -272,6 +338,7 @@ export type DeckDocument = InferSchemaType<typeof deckSchema>;
 export type TranscriptDocument = InferSchemaType<typeof transcriptSchema>;
 export type DailyWordDocument = InferSchemaType<typeof dailyWordSchema>;
 export type BossDocument = InferSchemaType<typeof bossSchema>;
+export type LearningDocument = InferSchemaType<typeof learningSchema>;
 export type PushDeviceDocument = InferSchemaType<typeof pushDeviceSchema>;
 export type ProfileDocument = InferSchemaType<typeof profileSchema>;
 export type StreakFreezeDocument = InferSchemaType<typeof streakFreezeSchema>;
@@ -323,6 +390,10 @@ export const DailyWord: Model<DailyWordDocument> =
 dropStaleModel("Boss");
 export const Boss: Model<BossDocument> =
   (models.Boss as Model<BossDocument>) || model("Boss", bossSchema);
+
+dropStaleModel("Learning");
+export const Learning: Model<LearningDocument> =
+  (models.Learning as Model<LearningDocument>) || model("Learning", learningSchema);
 
 dropStaleModel("PushDevice");
 export const PushDevice: Model<PushDeviceDocument> =

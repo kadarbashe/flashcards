@@ -14,6 +14,7 @@ import {
   XP_PER_ANSWER,
   type WeekDay,
 } from "@/lib/game";
+import { learnXp } from "@/lib/learn-db";
 import { readFreezes, settleFreezes } from "@/lib/streak-freeze-db";
 import { restoreXpSpent } from "@/lib/word-of-the-day-db";
 
@@ -73,7 +74,7 @@ export async function setDailyGoal(goal: number): Promise<number> {
  * XP, level, today's count and the streak, all read from the answer history.
  *
  * Nothing here is stored as a running total: XP is the sum of what each answer
- * earned, plus each beaten boss, so an undo -- which deletes the answer --
+ * earned, plus each beaten boss and each word learned in Learn, so an undo -- which deletes the answer --
  * takes its XP back without any bookkeeping. Days are cut on the player's
  * calendar, not the server's.
  *
@@ -87,11 +88,12 @@ export async function getPlayerStats(
   const timeZone = safeTimeZone(timeZoneRaw);
   await connectToDatabase();
 
-  const [xpRows, beatenXp, dayRows, goal, bought, restoreSpent] = await Promise.all([
+  const [xpRows, beatenXp, learntXp, dayRows, goal, bought, restoreSpent] = await Promise.all([
     ReviewLog.aggregate<{ xp: number }>([
       { $group: { _id: null, xp: { $sum: { $ifNull: ["$xp", XP_PER_ANSWER] } } } },
     ]),
     bossXp(),
+    learnXp(),
     ReviewLog.aggregate<{ _id: string; count: number }>([
       { $match: { reviewedAt: { $gte: new Date(now.getTime() - HISTORY_DAYS * DAY_MS) } } },
       {
@@ -106,7 +108,9 @@ export async function getPlayerStats(
     restoreXpSpent(),
   ]);
 
-  const xp = (xpRows[0]?.xp ?? 0) + beatenXp;
+  // Learn's XP adds to the level but never to the day's answers: the goal and
+  // the streak stay about reviewing.
+  const xp = (xpRows[0]?.xp ?? 0) + beatenXp + learntXp;
   const counts = new Map(dayRows.map((row) => [row._id, row.count]));
   const today = dayKey(now, timeZone);
   const freezes = await settleFreezes(bought, counts, goal, today);

@@ -9,16 +9,24 @@ import type { CardState, Grade, ReviewState, SchedulerConfig } from "@/lib/srs/t
 /** States whose cards sit on a minute-scale ladder rather than a day interval. */
 const LADDER_STATES: CardState[] = ["learning", "relearning"];
 
+/** New cards waiting in Learn. Review does not serve them; Learn does. */
+export const WAITING_TO_LEARN = { state: "new", skipLearn: { $ne: true } } as const;
+/** New cards that skipped Learn as already known: review's new cards. */
+const NEW_FOR_REVIEW = { state: "new", skipLearn: true } as const;
+
 export interface DeckSummary {
   id: string;
   name: string;
   description: string;
   totalCards: number;
   /**
-   * The four buckets every card falls into, which always add up to
-   * `totalCards`. A card that is mid-ladder or waiting out an interval has to
-   * land somewhere, or the row looks like cards have gone missing.
+   * New and waiting in Learn. The first of five buckets every card falls
+   * into, which always add up to `totalCards`. A card that is mid-ladder or
+   * waiting out an interval has to land somewhere, or the row looks like
+   * cards have gone missing.
    */
+  toLearn: number;
+  /** New but already known, so review serves it. */
   dueNew: number;
   dueLearning: number;
   dueReview: number;
@@ -40,6 +48,8 @@ export interface CardSummary {
   front: string;
   back: string;
   state: CardState;
+  /** A new card waiting in Learn rather than in review. */
+  waitingToLearn: boolean;
   stateLabel: string;
   intervalLabel: string;
   dueLabel: string;
@@ -68,7 +78,10 @@ export interface PracticeCard {
 }
 
 export interface QueueCounts {
+  /** New cards that skipped Learn, which review serves. */
   newCards: number;
+  /** New cards waiting in Learn, which review leaves alone. */
+  toLearn: number;
   /** On the learning ladder, whether or not the next step is due yet. */
   learning: number;
   /** Graduated and due now. */
@@ -122,14 +135,15 @@ export async function listDecks(): Promise<DeckSummary[]> {
   return Promise.all(
     decks.map(async (deck) => {
       const deckId = deck._id;
-      const [totalCards, learning, dueReview, newRemaining, scheduled] =
+      const [totalCards, toLearn, learning, dueReview, newRemaining, scheduled] =
         await Promise.all([
           Card.countDocuments({ deckId }),
+          Card.countDocuments({ deckId, ...WAITING_TO_LEARN }),
           // Every ladder card counts, due or not: its next step is minutes away,
           // so it belongs to the session in front of you.
           Card.countDocuments({ deckId, state: { $in: LADDER_STATES } }),
           Card.countDocuments({ deckId, state: "review", due: { $lte: now } }),
-          Card.countDocuments({ deckId, state: "new" }),
+          Card.countDocuments({ deckId, ...NEW_FOR_REVIEW }),
           // Graduated and waiting out a real interval: days away, not today.
           Card.countDocuments({ deckId, state: "review", due: { $gt: now } }),
         ]);
@@ -139,6 +153,7 @@ export async function listDecks(): Promise<DeckSummary[]> {
         name: deck.name,
         description: deck.description ?? "",
         totalCards,
+        toLearn,
         dueNew: newRemaining,
         dueLearning: learning,
         dueReview,
@@ -199,7 +214,9 @@ export async function listCards(deckId: string, limit = 200): Promise<CardSummar
     front: card.front,
     back: card.back,
     state: card.state as CardState,
-    stateLabel: describeState(card.state as CardState),
+    waitingToLearn: card.state === "new" && card.skipLearn !== true,
+    stateLabel:
+      card.state === "new" && card.skipLearn !== true ? "To learn" : describeState(card.state as CardState),
     intervalLabel:
       card.state === "new"
         ? "-"
@@ -257,8 +274,9 @@ export function configFor(deck: {
 /**
  * The next card to show, plus the counts behind it.
  *
- * Priority is learning ladder first, then due reviews, then new cards. Learning
- * cards come first because their steps are minutes wide: making someone wait out
+ * Priority is learning ladder first, then due reviews, then new cards that
+ * skipped Learn. New cards still waiting in Learn are never served here: Learn
+ * is where they are met first. Learning cards come first because their steps are minutes wide: making someone wait out
  * a queue of reviews would blow straight past a one-minute step.
  */
 export async function getNextCard(
@@ -267,7 +285,7 @@ export async function getNextCard(
 ): Promise<NextCardResult> {
   const empty: NextCardResult = {
     card: null,
-    counts: { newCards: 0, learning: 0, review: 0, scheduled: 0 },
+    counts: { newCards: 0, toLearn: 0, learning: 0, review: 0, scheduled: 0 },
     nextDueAtMs: null,
     reviewedToday: 0,
   };
@@ -280,17 +298,19 @@ export async function getNextCard(
   if (!deck) return empty;
 
   const now = new Date();
-  const [learning, dueReview, newRemaining, scheduled, reviewedToday] =
+  const [learning, dueReview, newRemaining, toLearn, scheduled, reviewedToday] =
     await Promise.all([
       Card.countDocuments({ deckId, state: { $in: LADDER_STATES } }),
       Card.countDocuments({ deckId, state: "review", due: { $lte: now } }),
-      Card.countDocuments({ deckId, state: "new" }),
+      Card.countDocuments({ deckId, ...NEW_FOR_REVIEW }),
+      Card.countDocuments({ deckId, ...WAITING_TO_LEARN }),
       Card.countDocuments({ deckId, state: "review", due: { $gt: now } }),
       ReviewLog.countDocuments({ deckId, reviewedAt: { $gte: startOfToday(now) } }),
     ]);
 
   const counts: QueueCounts = {
     newCards: newRemaining,
+    toLearn,
     learning,
     review: dueReview,
     scheduled,
@@ -326,7 +346,7 @@ export async function getNextCard(
       shuffle,
     )) ??
     (counts.newCards > 0
-      ? await drawCard({ deckId, ...notSkipped, state: "new" }, { createdAt: 1 }, shuffle)
+      ? await drawCard({ deckId, ...notSkipped, ...NEW_FOR_REVIEW }, { createdAt: 1 }, shuffle)
       : null);
 
   if (!next) {

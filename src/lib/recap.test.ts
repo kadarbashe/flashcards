@@ -68,10 +68,22 @@ describe("summarizeWeek", () => {
     videos: 0,
     words: [],
     bosses: [],
+    learnt: [],
     toughest: null,
     streak: 0,
     deckNames: new Map([["d1", "Vocab"], ["d2", "Phrases"]]),
   };
+
+  it("counts words learned in Learn as learned, with their XP", () => {
+    const recap = summarizeWeek({
+      ...base,
+      answers: [answer({ before: { state: "learning", intervalDays: 0 }, intervalDaysAfter: 1, xp: 10 })],
+      learnt: [{ xp: 30 }, { xp: 30 }],
+    });
+    assert.equal(recap.learned, 3);
+    assert.equal(recap.xp, 70);
+    assert.equal(recap.answers, 1, "a word learned in Learn is not an answer");
+  });
 
   it("adds up the week, the days on goal and the busiest deck", () => {
     const recap = summarizeWeek({

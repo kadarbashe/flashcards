@@ -15,6 +15,9 @@ import { listCards } from "@/lib/decks";
  *   [{ "front": "hola", "back": "hello" }]
  *   { "cards": [{ "question": "hola", "answer": "hello" }] }
  *
+ * New cards wait in Learn. With the object form, `"known": true` says the
+ * words are already known, and they skip Learn for review's learning ladder.
+ *
  * Valid cards are inserted even when others in the batch are not; the response
  * says exactly what happened to each one. Cards whose front already exists in
  * the deck are skipped, so re-posting a batch does not duplicate it.
@@ -48,8 +51,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/decks/[deck
     return Response.json({ error: "No cards in the request." }, { status: 400 });
   }
 
+  const known =
+    typeof body === "object" && body !== null && !Array.isArray(body) && (body as { known?: unknown }).known === true;
+
   try {
-    const result = await addCardsToDeck(decodeURIComponent(deck), cards);
+    const result = await addCardsToDeck(decodeURIComponent(deck), cards, { known });
 
     if (!result.ok) {
       return Response.json(
@@ -59,6 +65,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/decks/[deck
     }
 
     revalidatePath("/");
+    revalidatePath("/learn");
     revalidatePath(`/decks/${result.deck.id}`);
 
     // 201 only when something was actually created; a batch that adds nothing

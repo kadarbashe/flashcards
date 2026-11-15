@@ -143,6 +143,18 @@ function gradeLadder(
   };
 }
 
+/**
+ * A word that finished a Learn session: onto the review queue, back after the
+ * graduating interval, as if it had walked the learning ladder. Learn did that
+ * ladder's job, and more. Ease is left as it came, as on the ladder.
+ */
+export function learned(card: ReviewState, options: ReviewOptions = {}): ReviewState {
+  const config = { ...DEFAULT_CONFIG, ...options.config };
+  const now = options.now ?? new Date();
+  const random = options.random ?? Math.random;
+  return graduate(card, config.graduatingIntervalDays, config, random, now);
+}
+
 /** Move a card onto the review queue with a day-scale interval. */
 function graduate(
   card: ReviewState,

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { deleteCard, deleteDeck } from "@/app/actions";
 import { CardForm } from "@/components/card-form";
 import { DeleteButton } from "@/components/confirm-delete";
-import { ArrowIcon, BoltIcon, CheckIcon, PlayIcon, SwapIcon, TrophyIcon } from "@/components/icons";
+import { ArrowIcon, BoltIcon, CheckIcon, LearnIcon, PlayIcon, SwapIcon, TrophyIcon } from "@/components/icons";
 import { ImportForm } from "@/components/import-form";
 import { SettingsForm } from "@/components/settings-form";
 import { SetupNotice } from "@/components/setup-notice";
@@ -58,7 +58,8 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <Count label="To learn" value={counts.toLearn} color="text-[#a99cf5]" wide />
           <Count label="New" value={counts.newCards} color="text-easy" />
           <Count label="Learning" value={counts.learning} color="text-again" />
           <Count label="Review" value={counts.review} color="text-good" />
@@ -76,6 +77,12 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
               <CheckIcon className="h-5 w-5" />
               {cards.length === 0 ? "Add cards to start" : "All caught up"}
             </span>
+          )}
+          {counts.toLearn > 0 && (
+            <Link href="/learn" className={`${secondaryButton} min-h-14`}>
+              <LearnIcon className="h-5 w-5 text-good" />
+              Learn new words
+            </Link>
           )}
           {cards.length > 0 && (
             <Link href={`/decks/${deck.id}/practice`} className={`${secondaryButton} min-h-14`}>
@@ -158,9 +165,20 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
   );
 }
 
-function Count({ label, value, color }: { label: string; value: number; color: string }) {
+function Count({
+  label,
+  value,
+  color,
+  wide = false,
+}: {
+  label: string;
+  value: number;
+  color: string;
+  /** Takes the whole row on a phone, where the counts sit two to a row. */
+  wide?: boolean;
+}) {
   return (
-    <div className="rounded-2xl bg-surface-raised px-4 py-3">
+    <div className={`rounded-2xl bg-surface-raised px-4 py-3 ${wide ? "col-span-2 sm:col-span-1" : ""}`}>
       <dd className={`text-2xl leading-none font-extrabold tabular-nums ${color}`}>{value}</dd>
       <dt className="mt-1 text-xs font-semibold text-ink-muted">{label}</dt>
     </div>

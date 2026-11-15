@@ -11,6 +11,7 @@ import {
   FlameIcon,
   FlipIcon,
   HeartIcon,
+  LearnIcon,
   MedalIcon,
   RestoreIcon,
   SnowflakeIcon,
@@ -22,6 +23,7 @@ import {
 import { panel, primaryButton } from "@/components/ui";
 import { BOSS_DAYS, BOSS_HEARTS, BOSS_MIN_LAPSES, BOSS_XP } from "@/lib/boss";
 import { COMBO_PAUSE_MS, DEFAULT_DAILY_GOAL, XP_PER_ANSWER } from "@/lib/game";
+import { DEFAULT_NEW_WORDS, LEARN_XP } from "@/lib/learn";
 import { FREEZE_COST, MAX_FREEZES } from "@/lib/streak-freeze";
 import { RESTORE_COST, RESTORES_PER_MONTH } from "@/lib/word-of-the-day";
 
@@ -177,13 +179,51 @@ export default function HelpPage() {
         </p>
       </section>
 
+      <section className={`${panel} space-y-4`}>
+        <h2 className="flex items-center gap-2 text-xl font-extrabold">
+          <LearnIcon className="h-6 w-6 text-good" />
+          New words start in Learn
+        </h2>
+        <p className="text-ink-muted">
+          A plant needs roots before you water it. A word you saved a minute ago is easy to
+          &ldquo;remember&rdquo; and gone tomorrow, so new words don&apos;t go straight into
+          review. They wait in Learn, and each day you learn {DEFAULT_NEW_WORDS} of them (change it
+          with − and + on the Learn page). Each word goes through five steps:
+        </p>
+        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Step n={1} title="Meet it">
+            Hear it, read the meaning, see it in four sentences and the words it goes with.
+          </Step>
+          <Step n={2} title="Fill the gap">
+            Pick it out of four of your words to finish a sentence.
+          </Step>
+          <Step n={3} title="Spot it">
+            Two sentences, one uses it wrong. Pick the right one.
+          </Step>
+          <Step n={4} title="Type it">
+            Spell it from its meaning, or from a sentence with a gap.
+          </Step>
+          <Step n={5} title="Use it">
+            Write your own sentence. The AI checks it and shows a better one.
+          </Step>
+        </ol>
+        <p className="text-ink-muted">
+          Every word does a step before any word does the next, so the others come in between and
+          you have to pull each one back from memory. A miss comes back after the other words.
+          After all five steps the word goes to review, back tomorrow, and you get {LEARN_XP} XP.
+          Already know a word? Tap &ldquo;I already know this&rdquo; and it goes straight to
+          review. Learn writes its sentences with the same AI key as Find a word.
+        </p>
+      </section>
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <section className={`${panel} space-y-3`}>
           <FlameIcon className="h-9 w-9" />
           <h2 className="text-lg font-extrabold">Streak and daily goal</h2>
           <p className="text-ink-muted">
             Answer your daily goal ({DEFAULT_DAILY_GOAL} cards to start) and today counts. Days in a
-            row make your streak. Change the goal on the home screen with − and +.
+            row make your streak. Change the goal on the home screen with − and +. Only review
+            answers count towards it, not Learn.
           </p>
           <p className="flex gap-2 text-ink-muted">
             <SnowflakeIcon className="mt-1 h-4 w-4 shrink-0 text-ice" />
@@ -201,8 +241,8 @@ export default function HelpPage() {
           <StarIcon className="h-9 w-9 text-gold" />
           <h2 className="text-lg font-extrabold">XP and levels</h2>
           <p className="text-ink-muted">
-            Each answer is {XP_PER_ANSWER} XP. Fill the bar to level up and climb the ranks, from
-            Rookie to Sage.
+            Each answer is {XP_PER_ANSWER} XP, and each word you finish in Learn is {LEARN_XP} XP.
+            Fill the bar to level up and climb the ranks, from Rookie to Sage.
           </p>
         </section>
         <section className={`${panel} space-y-3`}>

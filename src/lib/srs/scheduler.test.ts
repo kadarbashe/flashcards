@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { formatDelay, previewIntervals, review } from "./scheduler.ts";
+import { formatDelay, learned, previewIntervals, review } from "./scheduler.ts";
 import {
   DEFAULT_CONFIG,
   newCard,
@@ -119,6 +119,30 @@ describe("the learning ladder", () => {
       config: { ...NO_FUZZ, learningStepsMinutes: [1] },
     });
     assert.equal(card.state, "review");
+  });
+});
+
+describe("words learned in Learn", () => {
+  it("go straight into review, due after the graduating interval", () => {
+    const card = learned(newCard(NOW), { now: NOW, config: NO_FUZZ });
+    assert.equal(card.state, "review");
+    assert.equal(card.step, 0);
+    assert.equal(card.intervalDays, DEFAULT_CONFIG.graduatingIntervalDays);
+    assert.equal(minutesOut(card), DEFAULT_CONFIG.graduatingIntervalDays * 24 * 60);
+  });
+
+  it("keep their ease and count no answer", () => {
+    const start = { ...newCard(NOW), ease: 2.3 };
+    const card = learned(start, { now: NOW });
+    assert.equal(card.ease, 2.3);
+    assert.equal(card.reps, 0);
+    assert.equal(card.lapses, 0);
+  });
+
+  it("leave the card they were given alone", () => {
+    const start = newCard(NOW);
+    learned(start, { now: NOW });
+    assert.equal(start.state, "new");
   });
 });
 
