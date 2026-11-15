@@ -30,8 +30,10 @@ Every card carries four numbers and a state: an **interval** in days, an **ease*
 multiplier, a **due** date, and where it is in its lifecycle (`new`, `learning`,
 `review`, `relearning`).
 
-**New cards** walk a short learning ladder — 1 minute, then 10 minutes — before
-they get a real interval. `Good` moves up a rung, `Again` drops back to the
+**New cards** start in [Learn](#learn). A word finished there skips the ladder
+below: it graduates with a 1-day interval at the starting ease of 2.5. A new
+card that skips Learn (you already know the word) walks a short learning
+ladder — 1 minute, then 10 minutes — before it gets a real interval. `Good` moves up a rung, `Again` drops back to the
 first, `Hard` repeats the current one, and `Easy` skips the ladder entirely and
 graduates the card with a 4-day interval. Ease is deliberately left alone during
 learning: a card being learned has not earned a meaningful ease yet.
@@ -81,6 +83,9 @@ src/lib/
   recap.ts            the weekly recap's sums (pure); -db.ts reads a week, -image.tsx draws it
   collection.ts       Bronze/Silver/Gold ranks from a card's interval (pure)
   reminders.ts        evening reminder wording and timing (pure); -db.ts sends
+  learn.ts            Learn's rules: the day's words, turn order, questions, typed answers (pure)
+  learn-ai.ts         a word's example sentences and the check of yours, from Gemini
+  learn-db.ts         picks the day's words, saves each answer, finishes words into review
   import.ts           pasted text -> cards (pure)
   transcript.ts       links, caption files, sentences, clickable words (pure)
   transcript-sources.ts  YouTube and Supadata; transcripts-db.ts saves and serves
@@ -94,6 +99,7 @@ src/app/
   actions.ts          Server Actions (thin wrappers over lib/)
   page.tsx            home: streak, daily goal, level, decks
   help/               how to play
+  learn/              Learn: today's new words, five tasks each, before review
   decks/[id]/         deck detail: import, settings, cards
   decks/[id]/review/  the review session (swipe to answer)
   decks/[id]/practice/  ungraded practice, outside the scheduler
@@ -114,18 +120,83 @@ a database or a browser — and what would let you swap in **FSRS** later by
 replacing one module. Nothing outside `src/lib/srs` knows how intervals are
 chosen.
 
+## Learn
+
+A word saved a minute ago passes its first one-minute check from short-term
+memory and is gone the next day, and a flip-and-swipe card never asks you to
+spell it or use it. So new cards don't go straight into review. They wait in
+**Learn** (`/learn`), which takes a few a day through five tasks:
+
+1. **Meet it.** The word is read aloud (unless sound is off), with its meaning,
+   the sentence you saved it from, four more example sentences, up to five
+   words it often goes with, and one word it is easy to mix up with.
+2. **Fill the gap.** One of the sentences with the word taken out, and four
+   words to choose from: the right one and three of your own cards, the same
+   part of speech first.
+3. **Spot it.** Two sentences, one of them using the word wrongly. Pick the
+   right one.
+4. **Type it.** Spell the word from its meaning, and after a miss from a
+   sentence with a gap. Case, punctuation and spaces don't count. The form in
+   the sentence ("annexed") is as good as the card's ("annex"), a phrase needs
+   every word, and one wrong letter in a word of five letters or more passes,
+   with the spelling shown.
+5. **Use it.** Write a sentence of your own. Gemini judges only whether the
+   word is used right, not the rest of the grammar, and shows a fixed version.
+   When Gemini can't be reached, you judge it yourself against two examples.
+
+The tasks go in turns: every word does a task before any word does another, so
+the others come in between and each word has to be pulled back from memory. A
+missed task waits behind every other word. From the second miss on the same
+task the answer is shown, and the task comes back once more. Each answer is
+saved as it is given, so leaving the page and coming back carries on where you
+were.
+
+A word that passes all five goes into review due tomorrow and earns 30 XP. The
+XP counts towards the level and the XP to spend, but not the daily goal, the
+streak or the evening reminder: those stay about reviews. Learn writes no
+history row. Its progress and XP live on one row per word in `learnings`.
+
+**The day's words.** 5 a day to start, set from 3 to 15 with − and + on the
+Learn page. Days follow your time zone, like the streak, and the day's pick is
+saved. Words left unfinished carry over: they go first the next day and count
+towards its limit, then come the oldest words waiting. When the day's words
+are done, **Learn 5 more** picks more.
+
+**Skipping.** "I already know this" sends a word to review as an ordinary new
+card, on the 1m/10m ladder, and the next waiting word takes its place. Import
+has an "I already know these" box that does the same for a whole paste, and
+the API takes `"known": true`.
+
+**The sentences** are written by Gemini when a session starts, for every word
+that has none yet, all at once, and saved on the card (`lesson`), so Gemini
+writes them once per word. They use `GEMINI_API_KEY` and the same models as
+[Find a word](#find-a-word), switching to the spare model when one is busy.
+Without a key, the page says how to add one. If a word's sentences can't be
+written, the session waits on **Try again**, or that word can be skipped. A
+sentence that looks wrong has a **Wrong?** button that writes a new one.
+
+Spot it's wrong sentences get a second request. Asked for mistakes with one
+meaning in mind, the model would sometimes write a correct use of another
+("parked by the curb" for curb, *to limit*), which would teach that good
+English is wrong. So it writes four, and a second request, shown only the
+word and not the card's meaning, judges whether each is a correct use in any
+sense. Only the real mistakes are kept, two at most. When none survive, the
+lesson is written once more; when that one has none either, the word skips
+Spot it. Each Gemini request gets 10 seconds before the other model is tried,
+within 25 seconds in all.
+
 ## The review queue
 
 `getNextCard` serves, in order: **learning cards that are due**, then **due
-reviews**, then **new cards**. Learning cards jump the queue because their steps
-are minutes wide — making you wait out a pile of reviews would blow straight
-past a one-minute step.
+reviews**, then **new cards** that skipped Learn. Learning cards jump the queue
+because their steps are minutes wide — making you wait out a pile of reviews
+would blow straight past a one-minute step.
 
-**There is no daily cap on new cards, by design.** This app reviews words that
-were learned somewhere else — the vocabulary notes come first, the cards are the
-review layer. Every card added is therefore already known and belongs in
-rotation straight away. A daily cap would only make sense if the app were also
-the place you met a word for the first time.
+**Learn has a daily limit; review has none.** New words reach review through
+Learn, a few a day, so the limit sits there. A new card that skipped Learn is a
+word you already know, so it goes into rotation straight away with no cap. The
+deck page counts the cards still waiting in Learn under **To learn**, apart from
+review's own **New**.
 
 Grading returns the next card from the server, so the client never has to work
 out whether a one-minute step has come back around. When nothing is due but a
@@ -189,9 +260,11 @@ when a card comes back.
 - **Combo.** Answers with no pause longer than 20 seconds between them build a
   run: x1.5 XP from 3 in a row, x2 from 6.
 - **Levels.** Level n needs 200 + 50(n-1) XP. Ranks go from Rookie to Sage.
-  Beating a boss adds 150 XP on top of the answers.
+  Beating a boss adds 150 XP on top of the answers, and each word finished in
+  Learn adds 30.
 - **Daily goal and streak.** A day counts when its answers reach the goal (20
-  to start, set with - and + on the home screen). Days in a row make the
+  to start, set with - and + on the home screen). Only review answers count;
+  Learn does not. Days in a row make the
   streak. Days follow the browser's time zone, which the app keeps in a `tz`
   cookie, so midnight is your midnight and not the server's.
 - **Streak freezes.** Offered on the home screen only after a streak breaks,
@@ -261,8 +334,8 @@ lives on its history row.
 
 `/recap` adds up a week, Monday to Sunday: cards answered against the week
 before (for the week still going, against the week before up to the same
-moment), XP (bosses included), days on goal and the streak, words learned
-(cards that graduated), new silver and gold medals, the best combo, minutes on
+moment), XP (bosses and Learn included), days on goal and the streak, words
+learned (cards that graduated, and words finished in Learn), new silver and gold medals, the best combo, minutes on
 cards (each card counts a minute at most), words added, videos watched, Word of
 the Day, bosses beaten, and the hardest word answered right that week.
 
@@ -302,7 +375,7 @@ word (or select a short phrase like "give up") and a sheet opens with what it
 means. Pick the definition that fits, choose a deck, and **Add to deck**. The
 card gets the word on the front, the meaning on the back, and the line from the
 video as an **example**, which shows under the answer in review and practice.
-The video pauses while the sheet is open and carries on when it closes. Words
+The new card waits in [Learn](#learn). The video pauses while the sheet is open and carries on when it closes. Words
 already on a card are underlined in the transcript. Tapping one opens the
 sheet on the deck that has it, with the saved card and **Remove from deck**
 in place of the form ("running" finds a card saved as "run" too). Removing
@@ -503,6 +576,8 @@ POST /api/decks/{deck}/cards
 
 - A bare array works too -- the `cards` wrapper is optional.
 - `question`/`answer` are accepted alongside `front`/`back`.
+- New cards wait in Learn. Add `"known": true` next to `cards` when the words
+  are already known, and they skip Learn for review's learning ladder.
 - **Valid cards are inserted even when others in the batch are not.** The
   response says what happened to each one, and rejections carry the index of the
   offending entry.
@@ -529,8 +604,9 @@ GET /api/decks            list decks with ids and counts
 GET /api/decks/{deck}/cards
 ```
 
-Cards created through the API are ordinary new cards: they enter the learning
-ladder on first review like any other. The API, the paste import and the
+Cards created through the API are ordinary new cards: they wait in Learn like
+any other, or with `"known": true` enter the learning ladder on first review.
+The API, the paste import and the
 "Add a card" form all go through the same insert path in `src/lib/cards.ts`, so
 validation and de-duplication behave identically whichever one you use.
 
@@ -545,7 +621,8 @@ pipe). A line containing a tab is always split on the tab — that is what a
 spreadsheet paste gives you. Quoted CSV fields are honoured, `#` lines are
 ignored, and anything unusable is reported with its line number rather than
 silently dropped. Fronts already in the deck are skipped, so re-pasting a list
-is harmless.
+is harmless. Imported words wait in Learn; tick **I already know these** to
+send them straight to review instead.
 
 An optional third column is the card's example sentence, shown in italics under
 the answer. Start the back with the part of speech in brackets and the review
