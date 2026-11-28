@@ -8,6 +8,7 @@ import { ArrowIcon, BoltIcon, CheckIcon, LearnIcon, PlayIcon, SwapIcon, TrophyIc
 import { ImportForm } from "@/components/import-form";
 import { SettingsForm } from "@/components/settings-form";
 import { SetupNotice } from "@/components/setup-notice";
+import { ShowMoreList } from "@/components/show-more-list";
 import { iconButton, panel, primaryButton, secondaryButton } from "@/components/ui";
 import { MIN_BLITZ_CARDS } from "@/lib/blitz";
 import {
@@ -130,11 +131,12 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
         {cards.length === 0 ? (
           <p className="text-ink-muted">No cards yet. Add or paste some above to get started.</p>
         ) : (
-          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          // A page at a time, so the settings below are a short scroll away.
+          <ShowMoreList className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {cards.map((card) => (
               <CardRow key={card.id} card={card} deckId={deck.id} />
             ))}
-          </ul>
+          </ShowMoreList>
         )}
       </section>
 
@@ -187,7 +189,7 @@ function Count({
 
 function CardRow({ card, deckId }: { card: CardSummary; deckId: string }) {
   return (
-    <li className="flex min-w-0 items-start gap-3 rounded-2xl bg-surface-high px-4 py-3 text-sm">
+    <div className="flex h-full min-w-0 items-start gap-3 rounded-2xl bg-surface-high px-4 py-3 text-sm">
       <div className="min-w-0 flex-1">
         <p className="font-bold break-words">{card.front}</p>
         <p className="truncate text-ink-muted">{card.back}</p>
@@ -213,6 +215,6 @@ function CardRow({ card, deckId }: { card: CardSummary; deckId: string }) {
       >
         Delete
       </DeleteButton>
-    </li>
+    </div>
   );
 }
