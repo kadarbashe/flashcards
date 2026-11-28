@@ -217,6 +217,13 @@ Keyboard: **space** flips, the **arrow keys** answer the same way the swipes do,
 **1-4** grade too, **U** undoes, **S** skips. On a wide screen a side panel
 shows today's goal, the round so far and the keys.
 
+**Word first or meaning first.** **Show first** in a deck's settings picks the
+side that faces up before the flip. **Word first** is the usual way round: see
+the word, say the meaning. **Meaning first** turns it over: the meaning (with
+its label, like "noun") is the question and the word is the answer, which is
+the harder direction. Practice follows the same setting. It changes what you
+see, not the schedule: a card keeps one schedule whichever side comes first.
+
 - **Undo** restores the card from a complete snapshot taken before the answer --
   state, step, interval, ease, due date, lapses and reps -- then deletes the
   history row, which also refunds the new-card allowance it consumed. A partial
