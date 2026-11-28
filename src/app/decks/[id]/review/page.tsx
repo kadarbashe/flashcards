@@ -35,6 +35,7 @@ export default async function ReviewPage({ params }: PageProps<"/decks/[id]/revi
       initialPlayer={data.player}
       canBlitz={cardCount >= MIN_BLITZ_CARDS}
       aiVoice={aiVoiceReady()}
+      showFirst={data.deck.showFirst}
     />
   );
 }

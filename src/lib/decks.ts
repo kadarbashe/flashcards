@@ -2,6 +2,7 @@ import mongoose, { type Types } from "mongoose";
 
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, ReviewLog } from "@/lib/db/models";
+import { parseShowFirst, type ShowFirst } from "@/lib/show-first";
 import { shuffled } from "@/lib/shuffle";
 import { describeState, formatDelay, previewIntervals } from "@/lib/srs/scheduler";
 import type { CardState, Grade, ReviewState, SchedulerConfig } from "@/lib/srs/types";
@@ -41,6 +42,8 @@ export interface DeckSettings {
   learningStepsMinutes: number[];
   relearningStepsMinutes: number[];
   blitzBest: number;
+  /** The side that faces up before the flip on the review and practice cards. */
+  showFirst: ShowFirst;
 }
 
 export interface CardSummary {
@@ -179,6 +182,8 @@ export async function getDeck(id: string): Promise<DeckSettings | null> {
     learningStepsMinutes: deck.learningStepsMinutes,
     relearningStepsMinutes: deck.relearningStepsMinutes,
     blitzBest: deck.blitzBest ?? 0,
+    // A deck saved before the setting existed has no field: the word comes first.
+    showFirst: parseShowFirst(deck.showFirst),
   };
 }
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { CardAnswer, CardPrompt, faceLabel } from "@/components/game/card-sides";
 import { Confetti } from "@/components/game/effects";
 import { play, useArmSound } from "@/components/game/sound";
 import {
@@ -13,10 +14,10 @@ import {
   type SwipeFrame,
 } from "@/components/game/use-swipe";
 import { ArrowIcon, BoltIcon, FlipIcon, PlayIcon, ShuffleIcon } from "@/components/icons";
-import { cardSpeaker, SpeakerButton } from "@/components/speaker";
 import { iconButton, panel, primaryButton, secondaryButton } from "@/components/ui";
-import { MIN_BLITZ_CARDS, splitLabel } from "@/lib/blitz";
+import { MIN_BLITZ_CARDS } from "@/lib/blitz";
 import type { PracticeCard } from "@/lib/decks";
+import type { ShowFirst } from "@/lib/show-first";
 import { shuffled } from "@/lib/shuffle";
 
 /** Each card gets the next colour in this ring, so neighbours never match. */
@@ -47,12 +48,15 @@ export function PracticeSession({
   deckName,
   cards,
   aiVoice,
+  showFirst,
 }: {
   deckId: string;
   deckName: string;
   cards: PracticeCard[];
   /** Read words aloud with the AI voice, falling back to the device's. */
   aiVoice: boolean;
+  /** The side facing up before the flip: the word, or the meaning. */
+  showFirst: ShowFirst;
 }) {
   const [order, setOrder] = useState(cards);
   /** Where the run has got to. Equal to `order.length` once it is over. */
@@ -265,6 +269,7 @@ export function PracticeSession({
             enter={cameFrom === "back" ? "anim-slide-in-left" : "anim-card-in"}
             canGoBack={index > 0}
             aiVoice={aiVoice}
+            showFirst={showFirst}
             onFrame={(frame) => {
               paint(frame.direction, frame.progress);
               armSound(frame);
@@ -326,6 +331,7 @@ function SwipeCard({
   onFrame,
   onSwipe,
   aiVoice,
+  showFirst,
 }: {
   card: PracticeCard;
   hue: string;
@@ -337,6 +343,7 @@ function SwipeCard({
   onFrame: (frame: SwipeFrame) => void;
   onSwipe: (direction: Direction) => void;
   aiVoice: boolean;
+  showFirst: ShowFirst;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const swipe = useSwipe(element, {
@@ -366,8 +373,6 @@ function SwipeCard({
     if (leaving) setTransform(flingTransform(leaving), "transform 230ms cubic-bezier(.5,0,.75,0)");
   }, [leaving, setTransform]);
 
-  const back = splitLabel(card.back);
-
   return (
     <div
       ref={element}
@@ -375,7 +380,7 @@ function SwipeCard({
       className={`${enter} absolute inset-0 cursor-grab active:cursor-grabbing ${SWIPE_SURFACE}`}
       role="group"
       aria-roledescription="flashcard"
-      aria-label={flipped ? `Answer: ${card.back}` : `Question: ${card.front}`}
+      aria-label={faceLabel(card, showFirst, flipped)}
     >
       <div className="h-full [perspective:1400px]">
         <div
@@ -393,13 +398,7 @@ function SwipeCard({
               Practice
             </span>
             <div className="flex flex-1 items-center justify-center overflow-y-auto px-2 py-4">
-              <p
-                className={`text-center leading-tight font-extrabold tracking-tight break-words whitespace-pre-wrap ${
-                  card.front.length > 50 ? "text-2xl" : "text-[clamp(1.85rem,7vw,2.6rem)]"
-                }`}
-              >
-                {card.front}
-              </p>
+              <CardPrompt card={card} showFirst={showFirst} />
             </div>
             <p className="flex items-center justify-center gap-1.5 text-sm font-bold opacity-70">
               <FlipIcon className="h-4 w-4" />
@@ -416,27 +415,7 @@ function SwipeCard({
               Answer
             </span>
             <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-2 py-4 text-center">
-              <div className="flex max-w-full items-center justify-center gap-2">
-                <p className="min-w-0 text-base font-bold break-words text-paper-muted">{card.front}</p>
-                <SpeakerButton text={card.front} aiVoice={aiVoice} className={cardSpeaker} />
-              </div>
-              {back.label && (
-                <span className="rounded-full bg-[#efeafe] px-2.5 py-0.5 text-xs font-extrabold text-[#5b4bb0]">
-                  {back.label}
-                </span>
-              )}
-              <p
-                className={`leading-snug font-bold break-words whitespace-pre-wrap ${
-                  back.text.length > 180 ? "text-base" : back.text.length > 90 ? "text-lg" : "text-2xl"
-                }`}
-              >
-                {back.text}
-              </p>
-              {card.example && (
-                <p className="max-w-prose text-sm leading-snug break-words text-paper-muted italic">
-                  “{card.example}”
-                </p>
-              )}
+              <CardAnswer card={card} showFirst={showFirst} aiVoice={aiVoice} />
             </div>
             <p className="flex items-center justify-center gap-2 text-sm font-bold text-paper-muted">
               <ArrowIcon direction="left" className="h-4 w-4" />

@@ -25,6 +25,7 @@ import { iconButton, panel, primaryButton, secondaryButton } from "@/components/
 import { TIER_LABEL } from "@/lib/collection";
 import { COMBO_PAUSE_MS, multiplierFor, nextCombo, xpFor } from "@/lib/game";
 import type { NextCardResult } from "@/lib/decks";
+import type { ShowFirst } from "@/lib/show-first";
 import { reachedNewTier } from "@/lib/sound";
 import type { PlayerStats, SessionResult } from "@/lib/stats";
 
@@ -61,6 +62,7 @@ export function ReviewSession({
   initialPlayer,
   canBlitz,
   aiVoice,
+  showFirst,
 }: {
   deckId: string;
   deckName: string;
@@ -69,6 +71,8 @@ export function ReviewSession({
   canBlitz: boolean;
   /** Read words aloud with the AI voice, falling back to the device's. */
   aiVoice: boolean;
+  /** The side facing up before the flip, from the deck's settings. */
+  showFirst: ShowFirst;
 }) {
   const [queue, setQueue] = useState(initial);
   const [player, setPlayer] = useState(initialPlayer);
@@ -443,6 +447,7 @@ export function ReviewSession({
                 deckName={deckName}
                 onDelete={() => setConfirmingDelete({ id: card.id, front: card.front })}
                 aiVoice={aiVoice}
+                showFirst={showFirst}
               />
 
               <Floats items={floats} />

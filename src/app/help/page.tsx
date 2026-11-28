@@ -100,7 +100,8 @@ export default function HelpPage() {
           <h2 className="text-xl font-extrabold">One card, three steps</h2>
           <ol className="space-y-3">
             <Step n={1} title="Look at the word">
-              Say the meaning in your head. No peeking.
+              Say the meaning in your head. No peeking. Want it harder? Set a deck to{" "}
+              <b>Meaning first</b> in its settings, and name the word instead.
             </Step>
             <Step n={2} title="Tap to flip">
               <span className="inline-flex items-center gap-1">

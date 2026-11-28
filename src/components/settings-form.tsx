@@ -4,10 +4,15 @@ import { useActionState } from "react";
 
 import { updateDeckSettings, type FormState } from "@/app/actions";
 import type { DeckSettings } from "@/lib/decks";
+import type { ShowFirst } from "@/lib/show-first";
 import { field, label, primaryButton } from "@/components/ui";
 
 const initialState: FormState = { ok: false, message: "" };
 
+const SHOW_FIRST_CHOICES: { value: ShowFirst; title: string; detail: string }[] = [
+  { value: "front", title: "Word first", detail: "See the word, say its meaning" },
+  { value: "back", title: "Meaning first", detail: "See the meaning, name the word" },
+];
 
 export function SettingsForm({ deck }: { deck: DeckSettings }) {
   const [state, formAction, isPending] = useActionState(
@@ -33,6 +38,30 @@ export function SettingsForm({ deck }: { deck: DeckSettings }) {
           className={field}
         />
       </label>
+
+      <fieldset>
+        <legend className={label}>Show first</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-high p-1">
+          {SHOW_FIRST_CHOICES.map((choice) => (
+            <label key={choice.value} className="cursor-pointer">
+              <input
+                type="radio"
+                name="showFirst"
+                value={choice.value}
+                defaultChecked={deck.showFirst === choice.value}
+                className="peer sr-only"
+              />
+              <span className="flex h-full flex-col items-center justify-center rounded-xl px-3 py-2.5 text-center text-ink-muted transition peer-checked:bg-gold peer-checked:text-paper-ink peer-focus-visible:ring-2 peer-focus-visible:ring-gold peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface-high hover:text-ink peer-checked:hover:text-paper-ink">
+                <span className="text-sm font-extrabold">{choice.title}</span>
+                <span className="text-xs font-semibold opacity-80">{choice.detail}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-ink-muted">
+          Which side faces up before you flip, in review and practice.
+        </p>
+      </fieldset>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">

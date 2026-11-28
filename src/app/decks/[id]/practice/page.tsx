@@ -32,6 +32,7 @@ export default async function PracticePage({
       deckName={data.deck.name}
       cards={data.cards}
       aiVoice={aiVoiceReady()}
+      showFirst={data.deck.showFirst}
     />
   );
 }

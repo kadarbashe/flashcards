@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ArrowIcon, FlipIcon, MoreIcon } from "@/components/icons";
-import { cardSpeaker, SpeakerButton } from "@/components/speaker";
-import { splitLabel } from "@/lib/blitz";
 import type { ReviewCardView } from "@/lib/decks";
+import type { ShowFirst } from "@/lib/show-first";
 
+import { CardAnswer, CardPrompt, faceLabel } from "./card-sides";
 import { MOVES, stateChip } from "./grades";
 import {
   flingTransform,
@@ -26,19 +26,6 @@ const STAMP_PLACE: Record<Direction, string> = {
   up: "bottom-16 left-1/2 -translate-x-1/2 -rotate-6",
   down: "top-14 left-1/2 -translate-x-1/2 rotate-6",
 };
-
-/** Smaller type for longer text, so most answers fit without scrolling. */
-function sizeFor(text: string, big: boolean): string {
-  const length = text.length;
-  if (big) {
-    if (length > 120) return "text-xl";
-    if (length > 50) return "text-2xl";
-    return "text-[clamp(1.85rem,7vw,2.6rem)]";
-  }
-  if (length > 180) return "text-base";
-  if (length > 90) return "text-lg";
-  return "text-2xl";
-}
 
 /**
  * The card on the review screen. Tap it to turn it over; once it is face up,
@@ -62,6 +49,7 @@ export function ReviewCard({
   deckName,
   onDelete,
   aiVoice,
+  showFirst,
 }: {
   card: ReviewCardView;
   flipped: boolean;
@@ -77,6 +65,8 @@ export function ReviewCard({
   onDelete: () => void;
   /** Read the word aloud with the AI voice, falling back to the device's. */
   aiVoice: boolean;
+  /** The side facing up before the flip: the word, or the meaning. */
+  showFirst: ShowFirst;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -128,7 +118,6 @@ export function ReviewCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving]);
 
-  const back = splitLabel(card.back);
   const chip = stateChip(card.stateLabel);
 
   return (
@@ -138,7 +127,7 @@ export function ReviewCard({
       className={`anim-card-in absolute inset-0 cursor-grab active:cursor-grabbing ${SWIPE_SURFACE}`}
       role="group"
       aria-roledescription="flashcard"
-      aria-label={flipped ? `Answer: ${card.back}` : `Question: ${card.front}`}
+      aria-label={faceLabel(card, showFirst, flipped)}
     >
       <div className="h-full [perspective:1400px]">
         <div
@@ -149,11 +138,7 @@ export function ReviewCard({
           <Face hidden={flipped}>
             <FaceTop chip={chip} label={card.stateLabel} position={position} total={total} />
             <div className="flex flex-1 items-center justify-center overflow-y-auto px-2 py-4">
-              <p
-                className={`text-center leading-tight font-extrabold tracking-tight break-words whitespace-pre-wrap ${sizeFor(card.front, true)}`}
-              >
-                {card.front}
-              </p>
+              <CardPrompt card={card} showFirst={showFirst} />
             </div>
             <p className="flex items-center justify-center gap-1.5 text-sm font-bold text-paper-muted">
               <FlipIcon className="h-4 w-4" />
@@ -164,26 +149,7 @@ export function ReviewCard({
           <Face back hidden={!flipped}>
             <FaceTop chip={chip} label={card.stateLabel} position={position} total={total} />
             <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-2 py-4 text-center">
-              <div className="flex max-w-full items-center justify-center gap-2">
-                <p className="min-w-0 text-base font-bold break-words text-paper-muted">{card.front}</p>
-                <SpeakerButton text={card.front} aiVoice={aiVoice} className={cardSpeaker} />
-              </div>
-              <span className="h-1 w-10 rounded-full bg-[#e4dcfd]" aria-hidden="true" />
-              {back.label && (
-                <span className="rounded-full bg-[#efeafe] px-2.5 py-0.5 text-xs font-extrabold text-[#5b4bb0]">
-                  {back.label}
-                </span>
-              )}
-              <p
-                className={`leading-snug font-bold break-words whitespace-pre-wrap ${sizeFor(back.text, false)}`}
-              >
-                {back.text}
-              </p>
-              {card.example && (
-                <p className="max-w-prose text-sm leading-snug break-words text-paper-muted italic">
-                  “{card.example}”
-                </p>
-              )}
+              <CardAnswer card={card} showFirst={showFirst} aiVoice={aiVoice} divider />
             </div>
             <p className="flex items-center justify-center gap-2 text-sm font-bold text-paper-muted">
               <ArrowIcon direction="left" className="h-4 w-4" />

@@ -42,6 +42,7 @@ import {
 } from "@/lib/reminders-db";
 import { answerCard, undoLastAnswer } from "@/lib/review";
 import type { Grade } from "@/lib/srs/types";
+import { parseShowFirst } from "@/lib/show-first";
 import { getPlayerStats, setDailyGoal, type SessionResult } from "@/lib/stats";
 import { buyFreeze, type BuyOutcome } from "@/lib/streak-freeze-db";
 import type { WordResult } from "@/lib/word-of-the-day";
@@ -125,6 +126,7 @@ export async function updateDeckSettings(
     description: text(formData, "description"),
     learningStepsMinutes: steps,
     relearningStepsMinutes: relearningSteps,
+    showFirst: parseShowFirst(text(formData, "showFirst")),
   });
 
   revalidatePath("/");

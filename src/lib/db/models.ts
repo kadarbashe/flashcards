@@ -7,6 +7,7 @@ const { Schema, model, models } = mongoose;
 
 import { DEFAULT_DAILY_GOAL, MAX_DAILY_GOAL, MIN_DAILY_GOAL, XP_PER_ANSWER } from "@/lib/game";
 import { DEFAULT_NEW_WORDS, LEARN_TASKS, MAX_NEW_WORDS, MIN_NEW_WORDS } from "@/lib/learn";
+import { DEFAULT_SHOW_FIRST, SHOW_FIRST } from "@/lib/show-first";
 import { DEFAULT_CONFIG, GRADES } from "@/lib/srs/types";
 import { WORD_RESULTS } from "@/lib/word-of-the-day";
 
@@ -31,6 +32,11 @@ const deckSchema = new Schema(
     },
     /** Highest Blitz score on this deck. Blitz never touches scheduling. */
     blitzBest: { type: Number, default: 0 },
+    /**
+     * The side that faces up before the flip: the word ("front") or the
+     * meaning ("back"). Display only; the scheduler never reads it.
+     */
+    showFirst: { type: String, enum: SHOW_FIRST, default: DEFAULT_SHOW_FIRST },
   },
   { timestamps: true },
 );
