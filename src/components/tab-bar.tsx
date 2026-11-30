@@ -1,10 +1,10 @@
 "use client";
 
+import { SignOutButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-import { signOutAction } from "@/app/login/actions";
 import { DeckForm } from "@/components/deck-form";
 import {
   AlbumIcon,
@@ -26,11 +26,17 @@ import { SoundChoices } from "@/components/sound-menu";
 import { iconButton, secondaryButton } from "@/components/ui";
 
 /**
- * Screens without the bar: signing in, the games, Learn, and the word finder's
- * chat, which fill the screen and have their own way back. The chat and Learn
- * keep the bottom of the screen for typing.
+ * Screens without the phone chrome (this bar and the account button): the
+ * games, Learn, and the word finder's chat, which fill the screen and have
+ * their own way back. The chat and Learn keep the bottom of the screen for
+ * typing.
  */
-const HIDDEN = /^\/(login|offline|find|learn)(\/|$)|^\/decks\/[^/]+\/(review|practice|blitz)(\/|$)/;
+const HIDDEN = /^\/(offline|find|learn)(\/|$)|^\/decks\/[^/]+\/(review|practice|blitz)(\/|$)/;
+
+/** Whether this screen shows the phone's tab bar and account button. */
+export function showsPhoneChrome(pathname: string): boolean {
+  return !HIDDEN.test(pathname);
+}
 
 const TABS = [
   {
@@ -75,7 +81,7 @@ export function TabBar() {
     setSheet(null);
   }
 
-  if (HIDDEN.test(pathname)) return null;
+  if (!showsPhoneChrome(pathname)) return null;
 
   const close = () => setSheet(null);
   const [home, watch, word] = TABS;
@@ -196,12 +202,12 @@ export function TabBar() {
               <SoundChoices itemRole="radio" />
             </div>
           </section>
-          <form action={signOutAction}>
-            <button type="submit" className={`${secondaryButton} w-full`}>
+          <SignOutButton>
+            <button type="button" className={`${secondaryButton} w-full`}>
               <SignOutIcon className="h-5 w-5" />
               Sign out
             </button>
-          </form>
+          </SignOutButton>
         </div>
       </Sheet>
     </>

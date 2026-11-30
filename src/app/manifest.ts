@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 /**
  * What makes the app installable: name, colours, icons, and opening full
- * screen. Served at /manifest.webmanifest, which the proxy lets through
- * without a sign-in, since browsers fetch it without cookies.
+ * screen. Served at /manifest.webmanifest with no sign-in check, since
+ * browsers fetch it without cookies.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {

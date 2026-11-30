@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { currentUserId } from "@/lib/current-user";
 import { cleanConversation, findWords, type FinderEvent } from "@/lib/word-finder";
 import { loadFinderCards } from "@/lib/word-finder-db";
 
@@ -13,9 +13,8 @@ import { loadFinderCards } from "@/lib/word-finder-db";
  * page stops it, and Gemini with it.
  */
 export async function POST(request: Request) {
-  // The proxy sends visitors to the login page; this is the check that counts.
-  const session = await auth();
-  if (!session?.user) return new Response(null, { status: 401 });
+  // The proxy lets every request through; this is the check.
+  if ((await currentUserId()) === null) return new Response(null, { status: 401 });
 
   const body: unknown = await request.json().catch(() => null);
   const turns = cleanConversation((body as { conversation?: unknown } | null)?.conversation);

@@ -1,4 +1,17 @@
+/*
+ * Clerk's styles (the `clerk` layer, named on <ClerkProvider>) come before
+ * Tailwind's utilities, so a class passed to a Clerk component wins.
+ */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
+/* The classes Clerk's shadcn theme puts on its modals and menus. */
+@import "@clerk/ui/themes/shadcn.css";
+
+/*
+ * The app is dark only, so `dark:` always applies. Nothing of ours uses it;
+ * Clerk's shadcn theme does, for its input fields.
+ */
+@custom-variant dark (&:where(:root, :root *));
 
 /*
  * `wide:` applies on a page that marks itself with `data-wide`. The watch
@@ -60,9 +73,31 @@
   --color-easy-deep: #2463d6;
 }
 
+/* `bg-input`, which Clerk's shadcn theme uses on its fields. */
+@theme inline {
+  --color-input: var(--input);
+}
+
 @layer base {
   :root {
     color-scheme: dark;
+
+    /*
+     * shadcn's variable names, pointed at the tokens above. Clerk's shadcn
+     * theme (set on <ClerkProvider>) reads these, so its sign-in modal and
+     * account menu wear the arcade colours instead of shadcn's greys.
+     */
+    --card: var(--color-surface-raised);
+    --card-foreground: var(--color-ink);
+    --foreground: var(--color-ink);
+    --primary: var(--color-gold);
+    --primary-foreground: var(--color-paper-ink);
+    --muted: var(--color-surface-high);
+    --muted-foreground: var(--color-ink-muted);
+    --destructive: var(--color-again);
+    --input: var(--color-border-subtle);
+    --ring: var(--color-gold);
+    --border: var(--color-border-subtle);
   }
 
   html {

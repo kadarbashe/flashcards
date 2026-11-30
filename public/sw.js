@@ -69,7 +69,7 @@ function isVoiceClip(url) {
 }
 
 /**
- * The clip from the network, kept if it is one. An error, or the sign-in page
+ * The clip from the network, kept if it is one. An error, such as the 401
  * after a lapsed session, is passed on and not kept, so the next tap asks again.
  */
 function fetchClip(url) {

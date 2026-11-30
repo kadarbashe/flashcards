@@ -67,8 +67,8 @@ async function withPlayer(next: Promise<NextCardResult>): Promise<SessionResult>
  * Every action starts with `requireSession()`.
  *
  * Server Actions are POST endpoints that can be called directly, without a page
- * ever being rendered, so the proxy that redirects signed-out browsers does not
- * cover them. The check belongs next to the write.
+ * ever being rendered, and the proxy checks nothing. The check belongs next to
+ * the write.
  */
 
 export interface FormState {

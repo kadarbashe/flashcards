@@ -2,10 +2,14 @@ import { notFound } from "next/navigation";
 
 import { BlitzSession } from "@/components/blitz-session";
 import { SetupNotice } from "@/components/setup-notice";
+import { SignInScreen } from "@/components/sign-in-screen";
+import { currentUserId } from "@/lib/current-user";
 import { getDeck, listPracticeCards, type DeckSettings, type PracticeCard } from "@/lib/decks";
 import { isFrameworkControlFlow } from "@/lib/next-errors";
 
 export default async function BlitzPage({ params }: PageProps<"/decks/[id]/blitz">) {
+  if ((await currentUserId()) === null) return <SignInScreen />;
+
   const { id } = await params;
 
   let data: { deck: DeckSettings; cards: PracticeCard[] };

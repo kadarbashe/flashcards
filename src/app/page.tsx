@@ -27,10 +27,12 @@ import {
 import { InstallCard } from "@/components/pwa";
 import { ReminderCard } from "@/components/reminder-card";
 import { SetupNotice } from "@/components/setup-notice";
+import { SignInScreen } from "@/components/sign-in-screen";
 import { panel } from "@/components/ui";
 import { MIN_BLITZ_CARDS } from "@/lib/blitz";
 import { BOSS_HEARTS, BOSS_MIN_LAPSES } from "@/lib/boss";
 import { getBossScreen, type BossScreen } from "@/lib/boss-db";
+import { currentUserId } from "@/lib/current-user";
 import { listDecks, type DeckSummary } from "@/lib/decks";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import { getPlayerStats, type PlayerStats } from "@/lib/stats";
@@ -51,6 +53,8 @@ import { getWordOfTheDay, type WordOfTheDay } from "@/lib/word-of-the-day-db";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  if ((await currentUserId()) === null) return <SignInScreen />;
+
   const timeZone = await requestTimeZone();
 
   let decks: DeckSummary[];

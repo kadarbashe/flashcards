@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 
 import { ReviewSession } from "@/components/review-session";
 import { SetupNotice } from "@/components/setup-notice";
+import { SignInScreen } from "@/components/sign-in-screen";
 import { MIN_BLITZ_CARDS } from "@/lib/blitz";
+import { currentUserId } from "@/lib/current-user";
 import { getDeck, getNextCard, type DeckSettings, type NextCardResult } from "@/lib/decks";
 import { isFrameworkControlFlow } from "@/lib/next-errors";
 import { aiVoiceReady } from "@/lib/pronunciation";
@@ -10,6 +12,8 @@ import { requestTimeZone } from "@/lib/request-time-zone";
 import { getPlayerStats, type PlayerStats } from "@/lib/stats";
 
 export default async function ReviewPage({ params }: PageProps<"/decks/[id]/review">) {
+  if ((await currentUserId()) === null) return <SignInScreen />;
+
   const { id } = await params;
   const timeZone = await requestTimeZone();
 

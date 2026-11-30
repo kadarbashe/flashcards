@@ -9,8 +9,10 @@ import { ImportForm } from "@/components/import-form";
 import { SettingsForm } from "@/components/settings-form";
 import { SetupNotice } from "@/components/setup-notice";
 import { ShowMoreList } from "@/components/show-more-list";
+import { SignInScreen } from "@/components/sign-in-screen";
 import { iconButton, panel, primaryButton, secondaryButton } from "@/components/ui";
 import { MIN_BLITZ_CARDS } from "@/lib/blitz";
+import { currentUserId } from "@/lib/current-user";
 import {
   getDeck,
   getNextCard,
@@ -22,6 +24,8 @@ import {
 import { isFrameworkControlFlow } from "@/lib/next-errors";
 
 export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
+  if ((await currentUserId()) === null) return <SignInScreen />;
+
   const { id } = await params;
 
   let data: {

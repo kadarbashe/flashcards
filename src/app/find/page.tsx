@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 
 import { SetupNotice } from "@/components/setup-notice";
+import { SignInScreen } from "@/components/sign-in-screen";
 import { WordFinder } from "@/components/word-finder";
+import { currentUserId } from "@/lib/current-user";
 import { aiVoiceReady } from "@/lib/pronunciation";
 import { countFinderCards } from "@/lib/word-finder-db";
 
@@ -19,6 +21,8 @@ export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 export const dynamic = "force-dynamic";
 
 export default async function FindPage() {
+  if ((await currentUserId()) === null) return <SignInScreen />;
+
   let cardCount: number;
   try {
     cardCount = await countFinderCards();

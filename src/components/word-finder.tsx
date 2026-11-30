@@ -169,11 +169,9 @@ export function WordFinder({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ conversation: conversation.map(({ role, text }) => ({ role, text })) }),
-        // Signed out, the proxy answers with a redirect to the login page.
-        redirect: "manual",
         signal: controller.signal,
       });
-      if (response.status === 401 || response.type === "opaqueredirect") {
+      if (response.status === 401) {
         failure = "signed-out";
       } else if (!response.ok || !response.body) {
         failure = "failed";

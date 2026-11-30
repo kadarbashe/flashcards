@@ -53,8 +53,9 @@ console.log(`Wrote VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and CRON_SECRET to ${ENV_
 if (process.argv.includes("--vercel")) {
   const { spawn } = await import("node:child_process");
 
-  // Same approach as set-password: the value goes in on stdin, and Windows
-  // needs a shell to run vercel.cmd. Every word of the command is a literal.
+  // The value goes in on stdin, so it never appears in the command line, and
+  // Windows needs a shell to run vercel.cmd. Every word of the command is a
+  // literal.
   const push = (key, value) =>
     new Promise((resolve) => {
       const child =

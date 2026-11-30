@@ -1,17 +1,14 @@
-import { auth } from "@/auth";
+import { currentUserId } from "@/lib/current-user";
 
 /**
  * Refuse to go on unless someone is signed in.
  *
  * Server Actions are POST endpoints. They are reachable directly, with no page
- * ever rendered, so the proxy redirect in front of the pages does not protect
- * them on its own -- and a gate implemented only in middleware has been a real
- * source of bypasses. Each action calls this first, which puts the check next
- * to the write it is guarding rather than three layers away from it.
+ * ever rendered, and the proxy in front of the app checks nothing. Each action
+ * calls this first, which puts the check next to the write it is guarding.
  */
 export async function requireSession(): Promise<void> {
-  const session = await auth();
-  if (!session?.user) {
+  if ((await currentUserId()) === null) {
     throw new Error("You need to sign in to do that.");
   }
 }

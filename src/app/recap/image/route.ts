@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { currentUserId } from "@/lib/current-user";
 import { getRecap } from "@/lib/recap-db";
 import { recapImage } from "@/lib/recap-image";
 import { requestTimeZone } from "@/lib/request-time-zone";
@@ -10,9 +10,8 @@ import { requestTimeZone } from "@/lib/request-time-zone";
  * needs a session like every page.
  */
 export async function GET(request: Request) {
-  // The proxy sends visitors to the login page; this is the check that counts.
-  const session = await auth();
-  if (!session?.user) return new Response(null, { status: 401 });
+  // The proxy lets every request through; this is the check.
+  if ((await currentUserId()) === null) return new Response(null, { status: 401 });
 
   const week = new URL(request.url).searchParams.get("week");
   const { recap } = await getRecap(await requestTimeZone(), week);

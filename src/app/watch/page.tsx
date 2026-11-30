@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 
 import { SetupNotice } from "@/components/setup-notice";
 import { ArrowIcon, VideoIcon } from "@/components/icons";
+import { SignInScreen } from "@/components/sign-in-screen";
 import { field, iconButton, panel, primaryButton } from "@/components/ui";
 import { WatchSession } from "@/components/watch/watch-session";
+import { currentUserId } from "@/lib/current-user";
 import { listDecks } from "@/lib/decks";
 import { aiVoiceReady } from "@/lib/pronunciation";
 import { parseStartTime, parseVideoId } from "@/lib/transcript";
@@ -31,6 +33,8 @@ function first(value: string | string[] | undefined): string {
  * the start screen: paste a link, or pick a video watched before.
  */
 export default async function WatchPage({ searchParams }: PageProps<"/watch">) {
+  if ((await currentUserId()) === null) return <SignInScreen />;
+
   const params = await searchParams;
   const raw = first(params.v);
 

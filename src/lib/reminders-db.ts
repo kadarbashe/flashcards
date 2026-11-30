@@ -30,12 +30,17 @@ export function vapidKeys(): { publicKey: string; privateKey: string; subject: s
   const publicKey = process.env.VAPID_PUBLIC_KEY?.trim();
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
   if (!publicKey || !privateKey) return null;
-  const contact = process.env.VAPID_SUBJECT?.trim() || process.env.AUTH_USER_EMAIL?.trim();
+  // Who the push services can contact: VAPID_SUBJECT, else the deployed site
+  // (Vercel sets its address), else a placeholder.
+  const contact = process.env.VAPID_SUBJECT?.trim();
+  const site = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
   const subject = contact
     ? contact.startsWith("mailto:") || contact.startsWith("https:")
       ? contact
       : `mailto:${contact}`
-    : "mailto:owner@example.com";
+    : site
+      ? `https://${site}`
+      : "mailto:owner@example.com";
   return { publicKey, privateKey, subject };
 }
 

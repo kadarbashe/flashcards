@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { currentUserId } from "@/lib/current-user";
 import { pronunciationOf } from "@/lib/pronunciation";
 import { speakableText } from "@/lib/speakable";
 
@@ -11,9 +11,8 @@ import { speakableText } from "@/lib/speakable";
  * app then speaks with the device's own voice.
  */
 export async function GET(request: Request) {
-  // The proxy sends visitors to the login page; this is the check that counts.
-  const session = await auth();
-  if (!session?.user) return new Response(null, { status: 401 });
+  // The proxy lets every request through; this is the check.
+  if ((await currentUserId()) === null) return new Response(null, { status: 401 });
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return new Response(null, { status: 404 });
