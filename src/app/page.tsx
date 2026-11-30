@@ -11,6 +11,7 @@ import {
   CheckIcon,
   ChevronIcon,
   FlameIcon,
+  ForecastIcon,
   GearIcon,
   HelpIcon,
   LearnIcon,
@@ -205,6 +206,7 @@ export default async function Home() {
         <WordTile word={word} />
         <BossTile screen={boss} />
         <RecapTile today={boss.today} week={player.week} />
+        <ProgressTile />
         <CollectionTile counts={collection} />
         <WatchTile />
         <FindTile />
@@ -436,6 +438,26 @@ function RecapTile({ today, week }: { today: string; week: PlayerStats["week"] }
         <span className="mt-0.5 block truncate text-sm text-ink-muted tabular-nums">
           {soFar} {soFar === 1 ? "card" : "cards"} this week so far
         </span>
+      </span>
+      <ChevronIcon direction="right" className="h-5 w-5 shrink-0 text-ink-muted transition group-hover:translate-x-0.5" />
+    </Link>
+  );
+}
+
+/** The way into the progress page: the reviews ahead and how much sticks. */
+function ProgressTile() {
+  return (
+    <Link
+      href="/progress"
+      className="anim-rise group flex items-center gap-4 rounded-3xl bg-surface-raised p-4 transition hover:bg-surface-high active:scale-[0.99] sm:p-5"
+    >
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-surface-high text-easy">
+        <ForecastIcon className="h-8 w-8" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-extrabold tracking-wide text-easy uppercase">Progress</span>
+        <span className="block truncate text-lg font-extrabold">See the reviews coming up</span>
+        <span className="mt-0.5 block truncate text-sm text-ink-muted">And how much of what you review sticks</span>
       </span>
       <ChevronIcon direction="right" className="h-5 w-5 shrink-0 text-ink-muted transition group-hover:translate-x-0.5" />
     </Link>

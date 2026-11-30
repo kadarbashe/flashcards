@@ -438,6 +438,17 @@ export function ChartIcon({ className }: IconProps) {
   );
 }
 
+/** A calendar page with bars: the days ahead, for the progress page. */
+export function ForecastIcon({ className }: IconProps) {
+  return (
+    <Line className={className}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+      <path d="M8.5 17v-2.5M12 17v-4M15.5 17v-1.5" />
+    </Line>
+  );
+}
+
 /** An arrow leaving a box, for sharing. */
 export function ShareIcon({ className }: IconProps) {
   return (

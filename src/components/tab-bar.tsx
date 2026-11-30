@@ -11,6 +11,7 @@ import {
   BossIcon,
   ChartIcon,
   CloseIcon,
+  ForecastIcon,
   HelpIcon,
   HomeIcon,
   LearnIcon,
@@ -174,6 +175,15 @@ export function TabBar() {
                 <span>
                   <span className="block font-bold">Your week</span>
                   <span className="block text-xs text-ink-muted">What the week added up to, to share</span>
+                </span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/progress" onClick={close} className={row}>
+                <ForecastIcon className="h-5 w-5 text-easy" />
+                <span>
+                  <span className="block font-bold">Progress</span>
+                  <span className="block text-xs text-ink-muted">Reviews coming up, and how much sticks</span>
                 </span>
               </Link>
             </li>
