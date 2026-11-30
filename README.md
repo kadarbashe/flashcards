@@ -64,16 +64,50 @@ by an hour, which is noise.
 Successful answers can never shorten an interval, and everything is capped at
 100 years.
 
+### FSRS beside SM-2
+
+Every answer also goes through FSRS, version 6, by way of the `ts-fsrs`
+library and its default weights. FSRS keeps two numbers per card instead of an
+ease: **stability**, the days until the chance of recalling the card falls to
+90%, and **difficulty**, from 1 to 10. It brings a card back on the day its
+predicted recall falls to the rate you aim for, and it counts the time that
+really passed, so a late pass raises stability more than an on-time one.
+
+SM-2 sets the dates unless you switch, on the [progress page](#progress).
+Until then FSRS only watches. Its state lives on the card (`fsrs`), and each
+history row notes what both schedulers made of the answer (`compare`): the
+interval each gave, and how likely FSRS thought it was, just before the
+answer, that you still knew the card. Cards answered before FSRS ran get their
+state by replaying their history, a word from Learn starting on the day it was
+learned, and their old rows get the same notes, so the comparison starts from
+your past answers. The progress page does this catching up, for at most four
+seconds a visit.
+
+**Switching** moves no due dates. Each card changes hands at its next answer,
+and the scheduler taking over carries on from the interval it finds. While
+FSRS is in charge it sets a card's state, step, interval and due date. SM-2
+still runs beside it and keeps the ease, lapses and reps, so switching back
+loses nothing. FSRS walks the deck's own learning and relearning steps, and
+**FSRS aims for you to remember** sets its rate: 85%, 90% or 95%. Higher keeps
+more and costs more reviews. If FSRS ever fails on an answer, SM-2 schedules
+that one.
+
 ## Layout
 
 ```
-src/lib/srs/          the scheduler — pure, no database, no React
-  types.ts            ReviewState, SchedulerConfig, DEFAULT_CONFIG
-  scheduler.ts        review(card, grade) -> card
+src/lib/srs/          the schedulers — pure, no database, no React
+  types.ts            ReviewState, SchedulerConfig, DEFAULT_CONFIG, the choice of scheduler
+  scheduler.ts        SM-2: review(card, grade) -> card
+  fsrs.ts             FSRS-6 through ts-fsrs, with the same grades and ladders
   scheduler.test.ts   43 unit tests
 src/lib/
   decks.ts            queries: deck lists, the review queue, card lists
-  review.ts           answer a stored card and write history
+  review.ts           answer a stored card through both schedulers and write history
+  fsrs-db.ts          which scheduler is in charge, FSRS rebuilt from history, the comparison
+  progress.ts         the progress page's sums (pure); -db.ts reads them
+  show-first.ts       a deck's Show first setting (pure)
+  question.ts         what a review card asks: the word, a gap or the meaning (pure)
+  review-lessons.ts   writes the gap sentences for review words on Mix decks
   game.ts             XP, combo, levels, streak and daily goal (pure)
   stats.ts            the player's XP, level and streak from the history
   streak-freeze.ts    when freezes are spent, and buying one (pure); -db.ts saves
@@ -108,17 +142,18 @@ src/app/
   boss/               the boss fight: a word you keep forgetting, back for a week
   recap/              your week, Monday to Sunday; recap/image is the picture to share
   collection/         the album: every word with its medal
+  progress/           reviews coming up, how much sticks, SM-2 or FSRS, days studied
   watch/              a YouTube video with its transcript; tap words to keep them
   api/cron/reminders/ the evening reminder job, called by Vercel Cron
   api/speech/         a word's spoken clip, for the speaker on cards and the word sheet
   manifest.ts, icons/ what makes the app installable
 ```
 
-The scheduler is a pure `(card, button) -> card` function with `now` and the
-random source injected, which is what makes the behaviour above testable without
-a database or a browser — and what would let you swap in **FSRS** later by
-replacing one module. Nothing outside `src/lib/srs` knows how intervals are
-chosen.
+SM-2 is a pure `(card, button) -> card` function with `now` and the random
+source injected, and the FSRS wrapper takes `now` too, which is what makes the
+behaviour above testable without a database or a browser. Nothing outside
+`src/lib/srs` knows how intervals are chosen: `review.ts` runs both and saves
+what the one in charge decided.
 
 ## Learn
 
@@ -217,15 +252,29 @@ Keyboard: **space** flips, the **arrow keys** answer the same way the swipes do,
 **1-4** grade too, **U** undoes, **S** skips. On a wide screen a side panel
 shows today's goal, the round so far and the keys.
 
-**Word first or meaning first.** **Show first** in a deck's settings picks the
-side that faces up before the flip. **Word first** is the usual way round: see
-the word, say the meaning. **Meaning first** turns it over: the meaning (with
-its label, like "noun") is the question and the word is the answer, which is
-the harder direction. Practice follows the same setting. It changes what you
-see, not the schedule: a card keeps one schedule whichever side comes first.
+**What the card asks.** **Show first** in a deck's settings picks what faces
+up before the flip. **Mix**, the default for new decks, takes turns on each
+card by how many times it has been answered: the word, then one of its
+sentences with the word taken out ("Which word fills the gap?"), then the
+meaning, then round again. The gap's answer shows the sentence filled in, then
+the word and its meaning. A card with no sentence to gap takes turns between
+the word and the meaning. **Word first** always shows the word: say the
+meaning. **Meaning first** always shows the meaning, with its label (like
+"noun") and the word blanked out if the meaning uses it: name the word, the
+harder direction. Practice shows the word first on Mix and follows the other
+two. None of it touches the schedule: a card keeps one schedule whatever it
+asks. Undo brings the same question back.
+
+The gaps come from the sentences Learn wrote and from the card's own example.
+A word that never went through Learn has none, so on a Mix deck the review page has
+Gemini write them in the background: three words when a session opens and one
+more after each answer, soonest due first. A word whose sentences can't be
+written waits a day before the next try. Without `GEMINI_API_KEY` those words
+take turns between the word and the meaning. A deck already set to Word first
+or Meaning first stays that way; switch it to Mix in its settings.
 
 - **Undo** restores the card from a complete snapshot taken before the answer --
-  state, step, interval, ease, due date, lapses and reps -- then deletes the
+  state, step, interval, ease, due date, lapses, reps and FSRS's state -- then deletes the
   history row, which also refunds the new-card allowance it consumed. A partial
   record would quietly lose the ease drop, so the whole of it is stored.
 - **Skip** sets a card aside for this session only. Skipped cards are filtered
@@ -381,6 +430,30 @@ off its schedule, so nothing extra is stored:
 Answering Good and Easy moves words up on their own. Again resets the interval,
 so a lapsed word drops back to Bronze. When an answer earns a new medal, the
 review screen says so.
+
+## Progress
+
+`/progress`, from its tile on the home screen or the More sheet, reads four
+things back from the cards and the history. Nothing extra is stored for it.
+
+- **Coming up.** Cards due each day for the next 30 days, as bars, with
+  overdue cards in today's. Point at a bar, tap it or use the arrow keys to
+  read its day, or open the chart as a table. Words still waiting in Learn
+  aren't counted: each one joins review the day after it is learned.
+- **How much sticks.** Of the graduated cards that came back in the last 30
+  days, the share you still knew: every answer but Again. It is split at three
+  weeks apart, the Silver line, into cards still settling and cards well
+  known. Most schedules aim for about 90%. Well above that, cards could wait
+  longer; well below it, they come back after you have forgotten them.
+- **SM-2 or FSRS.** FSRS's predictions against what you remembered over the
+  last 90 days, the interval each scheduler gives after a pass, and, while
+  SM-2 is in charge, how many cards each would have due in the next 30 days.
+  From 100 answers on graduated cards it says whether the predictions fit you:
+  a gap within two standard errors counts as chance. The switch and the rate
+  to aim for are here, set to SM-2 and 90% until you change them. See
+  [FSRS beside SM-2](#fsrs-beside-sm-2).
+- **Days you studied.** Half a year, a square a day, shaded against the daily
+  goal: none, under half of it, under it, on it, twice it or more.
 
 ## Watch & learn
 
