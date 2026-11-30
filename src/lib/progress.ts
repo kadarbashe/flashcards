@@ -197,3 +197,97 @@ export function buildHeatmap(
   }
   return { weeks: columns, studied, answers, onGoal };
 }
+
+// --- SM-2 and FSRS ---------------------------------------------------------------
+
+/** Days of answers the comparison reads. */
+export const COMPARE_DAYS = 90;
+/** Answers FSRS has judged before its reading is worth giving. */
+export const MIN_JUDGED = 100;
+/** The narrowest gap between prediction and result still read as a fit. */
+const FIT_FLOOR = 0.02;
+
+/** One answer, as the comparison reads it. */
+export interface CompareRow {
+  grade: string;
+  before?: { state?: string | null } | null;
+  compare?: { recall?: number | null; fsrsDays: number; sm2Days: number } | null;
+}
+
+export interface Comparison {
+  /** Answers on cards FSRS had in review: what its predictions are judged on. */
+  judged: number;
+  /** FSRS's average prediction, before each of them, that you knew the card. */
+  expected: number | null;
+  /** The share of them you did know: every answer but Again. */
+  remembered: number | null;
+  /** Passes on graduated cards that both schedulers gave an interval. */
+  passes: number;
+  /** FSRS's interval over SM-2's after those passes, the median. */
+  ratio: number | null;
+  /** The median interval each gave after them, in days. */
+  sm2Days: number | null;
+  fsrsDays: number | null;
+}
+
+/** The middle value, or the mean of the middle two. Null for none. */
+export function median(values: readonly number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+export function buildComparison(rows: readonly CompareRow[]): Comparison {
+  let judged = 0;
+  let expectedSum = 0;
+  let known = 0;
+  const ratios: number[] = [];
+  const sm2: number[] = [];
+  const fsrs: number[] = [];
+
+  for (const row of rows) {
+    const compare = row.compare;
+    if (!compare) continue;
+    const passed = row.grade !== "again";
+    if (typeof compare.recall === "number") {
+      judged += 1;
+      expectedSum += compare.recall;
+      if (passed) known += 1;
+    }
+    // Passes on graduated cards: the ladder's minute steps are not worth comparing.
+    if (passed && row.before?.state === "review" && compare.sm2Days > 0 && compare.fsrsDays > 0) {
+      ratios.push(compare.fsrsDays / compare.sm2Days);
+      sm2.push(compare.sm2Days);
+      fsrs.push(compare.fsrsDays);
+    }
+  }
+
+  return {
+    judged,
+    expected: judged > 0 ? expectedSum / judged : null,
+    remembered: judged > 0 ? known / judged : null,
+    passes: ratios.length,
+    ratio: median(ratios),
+    sm2Days: median(sm2),
+    fsrsDays: median(fsrs),
+  };
+}
+
+/**
+ * How FSRS's predictions fit what you remembered. "cautious": you remember
+ * more than it predicts, so it would bring cards back sooner than needed.
+ * "optimistic": you forget more, so it would leave them too long. Null below
+ * MIN_JUDGED answers. A gap within two standard errors of the prediction is
+ * a fit: with a few hundred answers, a few points either way is chance.
+ */
+export type Fit = "fits" | "cautious" | "optimistic";
+
+export function fitOf(comparison: Pick<Comparison, "judged" | "expected" | "remembered">): Fit | null {
+  const { judged, expected, remembered } = comparison;
+  if (judged < MIN_JUDGED || expected === null || remembered === null) return null;
+  const margin = Math.max(FIT_FLOOR, 2 * Math.sqrt((expected * (1 - expected)) / judged));
+  const gap = remembered - expected;
+  if (Math.abs(gap) <= margin) return "fits";
+  return gap > 0 ? "cautious" : "optimistic";
+}

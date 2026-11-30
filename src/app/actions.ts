@@ -16,6 +16,7 @@ import {
   type QueueOptions,
 } from "@/lib/decks";
 import { addCardsToDeck } from "@/lib/cards";
+import { setFsrsSettings, type FsrsSettings } from "@/lib/fsrs-db";
 import { parseCards, SEPARATORS, type SeparatorName } from "@/lib/import";
 import type { LearnTask } from "@/lib/learn";
 import {
@@ -347,6 +348,17 @@ export async function deleteCardAndContinue(
   revalidatePath(`/decks/${deckId}`);
 
   return withPlayer(getNextCard(deckId, options));
+}
+
+/**
+ * The progress page's switch: which scheduler sets review dates, and the rate
+ * FSRS aims for. Moves no due dates. Returns the settings as saved.
+ */
+export async function updateScheduler(scheduler: string, retention: number): Promise<FsrsSettings> {
+  await requireSession();
+  const saved = await setFsrsSettings({ scheduler, retention });
+  revalidatePath("/progress");
+  return saved;
 }
 
 /** The home screen's goal stepper. Returns the goal as saved, after clamping. */

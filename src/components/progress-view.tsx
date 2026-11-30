@@ -19,7 +19,7 @@ import {
 import type { ProgressPage } from "@/lib/progress-db";
 
 /** The progress page: reviews coming up, how much sticks, and the days you studied. */
-export function ProgressView({ page }: { page: ProgressPage }) {
+export function ProgressView({ page, children }: { page: ProgressPage; children?: React.ReactNode }) {
   const { forecast, retention, heatmap } = page;
   const lastDay = forecast.days[forecast.days.length - 1]?.day ?? page.today;
 
@@ -107,6 +107,8 @@ export function ProgressView({ page }: { page: ProgressPage }) {
           </>
         )}
       </section>
+
+      {children}
 
       <section className={`${panel} space-y-4`} aria-labelledby="studied">
         <div>

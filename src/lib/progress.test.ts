@@ -2,11 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  buildComparison,
   buildForecast,
   buildHeatmap,
   buildRetention,
+  fitOf,
   heatLevel,
+  median,
   percent,
+  type CompareRow,
 } from "@/lib/progress";
 
 const TODAY = "2026-11-30"; // a Monday
@@ -118,5 +122,59 @@ describe("buildHeatmap", () => {
     assert.equal(heatmap.studied, 3);
     assert.equal(heatmap.answers, 80);
     assert.equal(heatmap.onGoal, 2);
+  });
+});
+
+describe("SM-2 against FSRS", () => {
+  const row = (grade: string, state: string, recall: number | null, sm2Days: number, fsrsDays: number): CompareRow => ({
+    grade,
+    before: { state },
+    compare: { recall, sm2Days, fsrsDays },
+  });
+
+  it("takes the middle value, or the mean of the middle two", () => {
+    assert.equal(median([]), null);
+    assert.equal(median([7, 1, 4]), 4);
+    assert.equal(median([10, 2, 4, 8]), 6);
+  });
+
+  it("judges predictions on review answers and intervals on passes", () => {
+    const comparison = buildComparison([
+      row("good", "review", 0.9, 10, 12),
+      row("easy", "review", 0.8, 20, 30),
+      row("hard", "review", 0.7, 4, 2),
+      row("again", "review", 0.6, 1, 0), // a lapse: judged, but no interval to compare
+      row("good", "learning", null, 0, 0), // the ladder: neither
+      row("good", "review", null, 6, 0), // FSRS still had it on a step: no prediction, no interval
+      { grade: "good", before: { state: "review" }, compare: null }, // from before FSRS ran
+    ]);
+    assert.equal(comparison.judged, 4);
+    assert.ok(Math.abs((comparison.expected ?? 0) - 0.75) < 1e-9);
+    assert.equal(comparison.remembered, 0.75);
+    assert.equal(comparison.passes, 3);
+    assert.equal(comparison.ratio, 1.2);
+    assert.equal(comparison.sm2Days, 10);
+    assert.equal(comparison.fsrsDays, 12);
+  });
+
+  it("has nothing to say with no answers", () => {
+    assert.deepEqual(buildComparison([]), {
+      judged: 0,
+      expected: null,
+      remembered: null,
+      passes: 0,
+      ratio: null,
+      sm2Days: null,
+      fsrsDays: null,
+    });
+  });
+
+  it("reads a gap within chance as a fit, and says which way a real one goes", () => {
+    assert.equal(fitOf({ judged: 99, expected: 0.9, remembered: 0.6 }), null, "too few to judge");
+    assert.equal(fitOf({ judged: 400, expected: 0.9, remembered: 0.92 }), "fits");
+    assert.equal(fitOf({ judged: 400, expected: 0.85, remembered: 0.93 }), "cautious");
+    assert.equal(fitOf({ judged: 1000, expected: 0.9, remembered: 0.86 }), "optimistic");
+    // Never finer than two points, however many answers.
+    assert.equal(fitOf({ judged: 100_000, expected: 0.9, remembered: 0.885 }), "fits");
   });
 });

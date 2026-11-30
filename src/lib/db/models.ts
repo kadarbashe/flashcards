@@ -8,7 +8,7 @@ const { Schema, model, models } = mongoose;
 import { DEFAULT_DAILY_GOAL, MAX_DAILY_GOAL, MIN_DAILY_GOAL, XP_PER_ANSWER } from "@/lib/game";
 import { DEFAULT_NEW_WORDS, LEARN_TASKS, MAX_NEW_WORDS, MIN_NEW_WORDS } from "@/lib/learn";
 import { DEFAULT_SHOW_FIRST, SHOW_FIRST } from "@/lib/show-first";
-import { DEFAULT_CONFIG, GRADES } from "@/lib/srs/types";
+import { DEFAULT_CONFIG, DEFAULT_RETENTION, DEFAULT_SCHEDULER, GRADES, RETENTION_CHOICES, SCHEDULERS } from "@/lib/srs/types";
 import { WORD_RESULTS } from "@/lib/word-of-the-day";
 
 /**
@@ -63,6 +63,10 @@ const profileSchema = new Schema(
       min: MIN_NEW_WORDS,
       max: MAX_NEW_WORDS,
     },
+    /** Which scheduler sets review dates. The other one still reads every answer. */
+    scheduler: { type: String, enum: SCHEDULERS, default: DEFAULT_SCHEDULER },
+    /** The share of cards FSRS aims for you to still know when they come back. */
+    desiredRetention: { type: Number, enum: RETENTION_CHOICES, default: DEFAULT_RETENTION },
   },
   { timestamps: true },
 );
@@ -110,6 +114,32 @@ const lessonSchema = new Schema(
   { _id: false },
 );
 
+/**
+ * A card's FSRS state (`FsrsState` in src/lib/srs/fsrs.ts). FSRS reads every
+ * answer beside SM-2 and keeps its own state here, whichever of the two sets
+ * the card's dates.
+ */
+const fsrsSchema = new Schema(
+  {
+    /** 0 new, 1 learning, 2 review, 3 relearning. */
+    state: { type: Number, required: true },
+    scheduleStatus: { type: String, required: true },
+    /** Days until the chance of recalling it falls to 90%. */
+    stability: { type: Number, required: true },
+    /** 1 to 10: how slowly stability grows. */
+    difficulty: { type: Number, required: true },
+    /** When FSRS would bring it back. */
+    dueAt: { type: Date, required: true },
+    lastReviewAt: { type: Date, default: null },
+    reps: { type: Number, required: true },
+    lapses: { type: Number, required: true },
+    /** FSRS's interval in whole days, 0 on a learning step. */
+    scheduledDays: { type: Number, required: true },
+    learningStep: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
 const cardSchema = new Schema(
   {
     deckId: { type: Schema.Types.ObjectId, ref: "Deck", required: true, index: true },
@@ -144,6 +174,11 @@ const cardSchema = new Schema(
     due: { type: Date, default: () => new Date() },
     lapses: { type: Number, default: 0 },
     reps: { type: Number, default: 0 },
+    /**
+     * FSRS's own state for the card. Null for a card never answered, and for
+     * one answered before FSRS ran until it is rebuilt from the card's history.
+     */
+    fsrs: { type: fsrsSchema, default: null },
   },
   { timestamps: true },
 );
@@ -178,9 +213,35 @@ const reviewLogSchema = new Schema({
     due: { type: Date, required: true },
     lapses: { type: Number, required: true },
     reps: { type: Number, required: true },
+    /** FSRS's state, so undo puts that back too. Null when it had none. */
+    fsrs: { type: fsrsSchema, default: null },
   },
+  /** The interval the answer gave, from whichever scheduler set the date. */
   intervalDaysAfter: { type: Number, required: true },
   easeAfter: { type: Number, required: true },
+  /**
+   * What each scheduler made of the answer, for the comparison on the progress
+   * page. Rows from before FSRS ran get it when their card is rebuilt.
+   */
+  compare: {
+    type: new Schema(
+      {
+        /**
+         * How likely FSRS thought it was, just before the answer, that you
+         * still knew the card. Null unless FSRS had the card in review.
+         */
+        recall: { type: Number, default: null },
+        /** The interval FSRS gave, in whole days. 0 on a learning step. */
+        fsrsDays: { type: Number, required: true },
+        /** The interval SM-2 gave. */
+        sm2Days: { type: Number, required: true },
+        /** The one that set the card's date. */
+        used: { type: String, enum: SCHEDULERS, required: true },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
   reviewedAt: { type: Date, default: () => new Date() },
   /** How long the card was on screen, when the client reports it. */
   elapsedMs: { type: Number, default: null },

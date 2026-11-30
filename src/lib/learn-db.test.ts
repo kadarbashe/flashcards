@@ -13,6 +13,7 @@ import { addCardsToDeck } from "@/lib/cards";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, Learning, Profile, ReviewLog } from "@/lib/db/models";
 import { getNextCard } from "@/lib/decks";
+import { setFsrsSettings } from "@/lib/fsrs-db";
 import { LEARN_TASKS, LEARN_XP, MORE_WORDS } from "@/lib/learn";
 import {
   getLearnScreen,
@@ -181,6 +182,9 @@ describe("learning a word", () => {
     assert.equal(card?.state, "review");
     assert.equal(card?.intervalDays, 1);
     assert.equal(card?.due.getTime(), MONDAY.getTime() + 24 * 60 * 60 * 1000);
+    // FSRS starts its own state from the same moment.
+    assert.equal(card?.fsrs?.state, 2);
+    assert.equal(card?.fsrs?.lastReviewAt?.getTime(), MONDAY.getTime());
 
     const player = await getPlayerStats("UTC", MONDAY);
     assert.equal(player.xp, LEARN_XP);
@@ -193,6 +197,19 @@ describe("learning a word", () => {
     const twice = await recordTask(word.cardId, "write", true, "UTC", MONDAY);
     assert.deepEqual(twice, { ok: false, message: "That word is not being learned any more." });
     assert.equal((await getPlayerStats("UTC", MONDAY)).xp, LEARN_XP);
+  });
+
+  it("takes FSRS's first interval instead once FSRS sets the dates", async () => {
+    await setFsrsSettings({ scheduler: "fsrs", retention: 0.9 });
+    await seed(1);
+    const [word] = (await getLearnScreen("UTC", MONDAY)).words;
+    await passAll(word.cardId);
+
+    const card = await Card.findById(word.cardId).lean();
+    assert.equal(card?.state, "review");
+    assert.equal(card?.due.getTime(), card?.fsrs?.dueAt.getTime());
+    assert.equal(card?.intervalDays, card?.fsrs?.scheduledDays);
+    assert.ok((card?.intervalDays ?? 0) >= 1);
   });
 
   it("refuses answers it cannot read", async () => {

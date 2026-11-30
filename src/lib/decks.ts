@@ -2,6 +2,7 @@ import mongoose, { type Types } from "mongoose";
 
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, ReviewLog } from "@/lib/db/models";
+import { fsrsConfigFor, fsrsPreviews, getFsrsSettings, type StoredFsrs } from "@/lib/fsrs-db";
 import { questionFor, type Question } from "@/lib/question";
 import { parseShowFirst, type ShowFirst } from "@/lib/show-first";
 import { shuffled } from "@/lib/shuffle";
@@ -306,7 +307,7 @@ export async function getNextCard(
   if (!deck) return empty;
 
   const now = new Date();
-  const [learning, dueReview, newRemaining, toLearn, scheduled, reviewedToday] =
+  const [learning, dueReview, newRemaining, toLearn, scheduled, reviewedToday, settings] =
     await Promise.all([
       Card.countDocuments({ deckId, state: { $in: LADDER_STATES } }),
       Card.countDocuments({ deckId, state: "review", due: { $lte: now } }),
@@ -314,6 +315,7 @@ export async function getNextCard(
       Card.countDocuments({ deckId, ...WAITING_TO_LEARN }),
       Card.countDocuments({ deckId, state: "review", due: { $gt: now } }),
       ReviewLog.countDocuments({ deckId, reviewedAt: { $gte: startOfToday(now) } }),
+      getFsrsSettings(),
     ]);
 
   const counts: QueueCounts = {
@@ -384,10 +386,13 @@ export async function getNextCard(
         lesson: next.lesson?.examples ? { examples: next.lesson.examples } : null,
       }),
       stateLabel: describeState(next.state as CardState),
-      previews: previewIntervals(toReviewState(next), {
-        now,
-        config: configFor(deck),
-      }),
+      // From whichever scheduler sets the dates.
+      previews:
+        settings.scheduler === "fsrs"
+          ? await fsrsPreviews(next, fsrsConfigFor(deck, settings.retention), now).catch(() =>
+              previewIntervals(toReviewState(next), { now, config: configFor(deck) }),
+            )
+          : previewIntervals(toReviewState(next), { now, config: configFor(deck) }),
     },
     counts,
     nextDueAtMs: null,
@@ -397,7 +402,8 @@ export async function getNextCard(
 
 /** A stored card as the queue reads it, from either a find or an aggregate. */
 type StoredCard = {
-  _id: unknown;
+  _id: mongoose.Types.ObjectId;
+  deckId: mongoose.Types.ObjectId;
   front: string;
   back: string;
   example?: string | null;
@@ -410,6 +416,8 @@ type StoredCard = {
   due: Date;
   lapses: number;
   reps: number;
+  /** FSRS's own state, for the swipe tiles while FSRS sets the dates. */
+  fsrs?: StoredFsrs | null;
 };
 
 /**

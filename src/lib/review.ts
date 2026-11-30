@@ -4,7 +4,9 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, ReviewLog } from "@/lib/db/models";
 import { promotion, type Tier } from "@/lib/collection";
 import { configFor, toReviewState } from "@/lib/decks";
+import { fsrsConfigFor, fsrsStateOf, getFsrsSettings, toFsrsState } from "@/lib/fsrs-db";
 import { xpFor } from "@/lib/game";
+import { answerFsrs, withFsrsSchedule, type FsrsAnswer, type FsrsState } from "@/lib/srs/fsrs";
 import { review } from "@/lib/srs/scheduler";
 import { GRADES, type Grade } from "@/lib/srs/types";
 
@@ -17,6 +19,11 @@ export interface RankUp {
 /**
  * Answer one stored card: run it through the scheduler, save the new state and
  * write the history row.
+ *
+ * Both schedulers read every answer. SM-2 sets the card's dates unless FSRS is
+ * switched on; the other one's result goes on the history row, for the
+ * comparison on the progress page. FSRS keeps its own state on the card
+ * either way. If FSRS fails, the answer still counts, scheduled by SM-2.
  *
  * Kept out of the Server Action so it can be tested against a real database
  * without a request context. The action is a thin wrapper that adds cache
@@ -33,6 +40,7 @@ export async function answerCard(
   grade: Grade,
   elapsedMs: number | null = null,
   combo = 1,
+  now: Date = new Date(),
 ): Promise<{ deckId: string; xp: number; rankUp: RankUp | null }> {
   if (!mongoose.Types.ObjectId.isValid(cardId)) {
     throw new Error("Unknown card.");
@@ -46,11 +54,23 @@ export async function answerCard(
   const card = await Card.findById(cardId);
   if (!card) throw new Error("Unknown card.");
 
-  const deck = await Deck.findById(card.deckId).lean();
+  const [deck, settings] = await Promise.all([Deck.findById(card.deckId).lean(), getFsrsSettings()]);
   if (!deck) throw new Error("Unknown deck.");
 
   const before = toReviewState(card);
-  const after = review(before, grade, { config: configFor(deck) });
+  const sm2 = review(before, grade, { now, config: configFor(deck) });
+
+  let fsrsBefore: FsrsState | null = toFsrsState(card.fsrs);
+  let fsrs: FsrsAnswer | null = null;
+  try {
+    const config = fsrsConfigFor(deck, settings.retention);
+    fsrsBefore = await fsrsStateOf(card, config, now);
+    fsrs = await answerFsrs(fsrsBefore, String(card._id), grade, now, config);
+  } catch (error) {
+    console.error("FSRS could not read this answer; SM-2 scheduled it alone.", error);
+  }
+  const used = settings.scheduler === "fsrs" && fsrs ? "fsrs" : "sm2";
+  const after = used === "fsrs" && fsrs ? withFsrsSchedule(sm2, fsrs.after) : sm2;
 
   card.set({
     state: after.state,
@@ -60,6 +80,7 @@ export async function answerCard(
     due: after.due,
     lapses: after.lapses,
     reps: after.reps,
+    ...(fsrs ? { fsrs: fsrs.after } : {}),
   });
 
   // The history row goes first, deliberately. These two writes are not atomic
@@ -73,9 +94,13 @@ export async function answerCard(
     cardId: card._id,
     deckId: card.deckId,
     grade,
-    before,
+    before: { ...before, fsrs: fsrsBefore },
     intervalDaysAfter: after.intervalDays,
     easeAfter: after.ease,
+    compare: fsrs
+      ? { recall: fsrs.recall, fsrsDays: fsrs.after.scheduledDays, sm2Days: sm2.intervalDays, used }
+      : null,
+    reviewedAt: now,
     elapsedMs: elapsedMs !== null && elapsedMs > 0 ? Math.round(elapsedMs) : null,
     xp,
   });
@@ -124,6 +149,8 @@ export async function undoLastAnswer(deckId: string): Promise<string | null> {
     due: before.due,
     lapses: before.lapses,
     reps: before.reps,
+    // Null for a card FSRS had not seen: its next answer starts it afresh.
+    fsrs: before.fsrs ?? null,
   });
   await ReviewLog.findByIdAndDelete(last._id);
 

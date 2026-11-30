@@ -1,9 +1,9 @@
 /**
- * Types for the spaced-repetition scheduler.
+ * Types for the spaced-repetition schedulers.
  *
- * Nothing in `src/lib/srs` knows about MongoDB, React or HTTP. The scheduler is
- * a pure function over these plain values, so it can be unit-tested and
- * swapped out (for FSRS, say) without touching the rest of the app.
+ * Nothing in `src/lib/srs` knows about MongoDB, React or HTTP. SM-2
+ * (scheduler.ts) is a pure function over these plain values, so it can be
+ * unit-tested on its own. FSRS (fsrs.ts) reads the same grades beside it.
  */
 
 /** The four grading buttons, in the order they are shown. */
@@ -82,6 +82,32 @@ export const DEFAULT_CONFIG: SchedulerConfig = {
   fuzzRatio: 0.05,
   easeDelta: { again: -0.2, hard: -0.15, good: 0, easy: 0.15 },
 };
+
+/**
+ * The two schedulers. SM-2 sets review dates unless FSRS is switched on, on
+ * the progress page. Both read every answer either way (see fsrs.ts).
+ */
+export const SCHEDULERS = ["sm2", "fsrs"] as const;
+
+export type SchedulerName = (typeof SCHEDULERS)[number];
+
+export const DEFAULT_SCHEDULER: SchedulerName = "sm2";
+
+export function parseScheduler(value: unknown): SchedulerName {
+  return SCHEDULERS.find((name) => name === value) ?? DEFAULT_SCHEDULER;
+}
+
+/** The share of cards FSRS aims for you to still know when they come back. */
+export const DEFAULT_RETENTION = 0.9;
+
+/** The rates on offer. Higher means more reviews for each card kept. */
+export const RETENTION_CHOICES = [0.85, 0.9, 0.95] as const;
+
+/** One of the rates on offer, the default for anything else. */
+export function parseRetention(value: unknown): number {
+  const rate = typeof value === "number" ? value : Number(value);
+  return RETENTION_CHOICES.find((choice) => Math.abs(choice - rate) < 1e-9) ?? DEFAULT_RETENTION;
+}
 
 /** The scheduling state of a card that has never been answered. */
 export function newCard(now: Date = new Date()): ReviewState {

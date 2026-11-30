@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, Learning, Profile } from "@/lib/db/models";
 import { toReviewState, WAITING_TO_LEARN } from "@/lib/decks";
+import { fsrsConfigFor, getFsrsSettings } from "@/lib/fsrs-db";
 import { dayKey, safeTimeZone } from "@/lib/game";
 import {
   clampNewWords,
@@ -20,7 +21,9 @@ import {
   type SentenceCheck,
 } from "@/lib/learn";
 import { checkSentence, writeExample, writeLesson, type LearnAiOptions } from "@/lib/learn-ai";
+import { learnedFsrs, withFsrsSchedule } from "@/lib/srs/fsrs";
 import { learned } from "@/lib/srs/scheduler";
+import { DEFAULT_CONFIG } from "@/lib/srs/types";
 
 /** A word in today's Learn session, as the screen gets it. */
 export interface LearnWord {
@@ -364,13 +367,35 @@ export async function recordTask(
     return { ok: true, finished: true, xp: 0, passed: [...done, task], misses: missesOf(row) };
   }
 
-  // Into review, as if it had walked the learning ladder.
+  // Into review, as if it had walked the learning ladder: SM-2's first
+  // interval, or FSRS's when FSRS sets the dates. FSRS starts its state here
+  // either way.
   const card = await Card.findOne({ _id: cardId, state: "new" });
   if (card) {
-    const after = learned(toReviewState(card), { now });
+    const [deck, settings] = await Promise.all([
+      Deck.findById(card.deckId).select({ learningStepsMinutes: 1, relearningStepsMinutes: 1 }).lean(),
+      getFsrsSettings(),
+    ]);
+    const sm2 = learned(toReviewState(card), { now });
+    const fsrs = await learnedFsrs(String(card._id), now, fsrsConfigFor(deck ?? DEFAULT_CONFIG, settings.retention)).catch(
+      (error: unknown) => {
+        console.error("FSRS could not start this word; SM-2 scheduled it alone.", error);
+        return null;
+      },
+    );
+    const after = settings.scheduler === "fsrs" && fsrs ? withFsrsSchedule(sm2, fsrs) : sm2;
     await Card.updateOne(
       { _id: cardId, state: "new" },
-      { $set: { state: after.state, step: after.step, intervalDays: after.intervalDays, ease: after.ease, due: after.due } },
+      {
+        $set: {
+          state: after.state,
+          step: after.step,
+          intervalDays: after.intervalDays,
+          ease: after.ease,
+          due: after.due,
+          ...(fsrs ? { fsrs } : {}),
+        },
+      },
     );
   }
   return { ok: true, finished: true, xp: LEARN_XP, passed: [...done, task], misses: missesOf(row) };
