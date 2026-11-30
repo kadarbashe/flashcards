@@ -99,9 +99,10 @@ export default function HelpPage() {
         <section className={`${panel} space-y-4`}>
           <h2 className="text-xl font-extrabold">One card, three steps</h2>
           <ol className="space-y-3">
-            <Step n={1} title="Look at the word">
-              Say the meaning in your head. No peeking. Want it harder? Set a deck to{" "}
-              <b>Meaning first</b> in its settings, and name the word instead.
+            <Step n={1} title="Answer in your head">
+              The card takes turns: the word (say its meaning), a sentence with a gap (name the word
+              that fits), or the meaning (name the word). No peeking. A deck can stick to one with{" "}
+              <b>Word first</b> or <b>Meaning first</b> in its settings.
             </Step>
             <Step n={2} title="Tap to flip">
               <span className="inline-flex items-center gap-1">

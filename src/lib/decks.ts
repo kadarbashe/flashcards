@@ -2,6 +2,7 @@ import mongoose, { type Types } from "mongoose";
 
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, ReviewLog } from "@/lib/db/models";
+import { questionFor, type Question } from "@/lib/question";
 import { parseShowFirst, type ShowFirst } from "@/lib/show-first";
 import { shuffled } from "@/lib/shuffle";
 import { describeState, formatDelay, previewIntervals } from "@/lib/srs/scheduler";
@@ -42,7 +43,7 @@ export interface DeckSettings {
   learningStepsMinutes: number[];
   relearningStepsMinutes: number[];
   blitzBest: number;
-  /** The side that faces up before the flip on the review and practice cards. */
+  /** What faces up before the flip: Mix, the word or the meaning. */
   showFirst: ShowFirst;
 }
 
@@ -67,6 +68,8 @@ export interface ReviewCardView {
   back: string;
   /** A sentence using the word; empty when the card has none. */
   example: string;
+  /** What faces up before the flip, from the deck's Show first and the card's turn. */
+  question: Question;
   stateLabel: string;
   /** Button labels: what each grade would do to this card. */
   previews: Record<Grade, string>;
@@ -182,7 +185,7 @@ export async function getDeck(id: string): Promise<DeckSettings | null> {
     learningStepsMinutes: deck.learningStepsMinutes,
     relearningStepsMinutes: deck.relearningStepsMinutes,
     blitzBest: deck.blitzBest ?? 0,
-    // A deck saved before the setting existed has no field: the word comes first.
+    // A deck saved before the setting existed has no field: it reads as Mix.
     showFirst: parseShowFirst(deck.showFirst),
   };
 }
@@ -374,6 +377,12 @@ export async function getNextCard(
       front: next.front,
       back: next.back,
       example: next.example ?? "",
+      question: questionFor(parseShowFirst(deck.showFirst), {
+        front: next.front,
+        reps: next.reps,
+        example: next.example,
+        lesson: next.lesson?.examples ? { examples: next.lesson.examples } : null,
+      }),
       stateLabel: describeState(next.state as CardState),
       previews: previewIntervals(toReviewState(next), {
         now,
@@ -392,6 +401,8 @@ type StoredCard = {
   front: string;
   back: string;
   example?: string | null;
+  /** Sentences Learn had written for the word; a Mix deck gaps them. */
+  lesson?: { examples?: Array<{ text: string; form: string }> | null } | null;
   state: string;
   step: number;
   intervalDays: number;

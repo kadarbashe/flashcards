@@ -123,8 +123,14 @@ const cardSchema = new Schema(
      * know these", or `known` on the API. A new card without it waits in Learn.
      */
     skipLearn: { type: Boolean, default: false },
-    /** Sentences to learn the word from. Null until a Learn session asks for them. */
+    /**
+     * Sentences to learn the word from. Null until a Learn session asks for
+     * them, or, for a word already in review on a Mix deck, until review has
+     * them written in the background to gap.
+     */
     lesson: { type: lessonSchema, default: null },
+    /** When review last failed to get this card's sentences written, so it waits before trying again. */
+    lessonTriedAt: { type: Date, default: null },
 
     // --- scheduling state, mirroring ReviewState in src/lib/srs/types.ts ---
     state: {

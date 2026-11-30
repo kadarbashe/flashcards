@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import mongoose from "mongoose";
 
 import { requireSession } from "@/lib/auth-guard";
@@ -41,6 +42,7 @@ import {
   vapidKeys,
 } from "@/lib/reminders-db";
 import { answerCard, undoLastAnswer } from "@/lib/review";
+import { LESSONS_PER_ANSWER, writeReviewLessons } from "@/lib/review-lessons";
 import type { Grade } from "@/lib/srs/types";
 import { parseShowFirst } from "@/lib/show-first";
 import { getPlayerStats, setDailyGoal, type SessionResult } from "@/lib/stats";
@@ -285,6 +287,8 @@ export async function gradeCard(
 ): Promise<SessionResult> {
   await requireSession();
   const { deckId, rankUp } = await answerCard(cardId, grade, elapsedMs, combo);
+  // The next cards' sentences for Mix's gap question, once the answer is back.
+  after(() => writeReviewLessons(deckId, LESSONS_PER_ANSWER));
 
   revalidatePath("/");
   revalidatePath(`/decks/${deckId}`);

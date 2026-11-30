@@ -10,6 +10,7 @@ import { field, label, primaryButton } from "@/components/ui";
 const initialState: FormState = { ok: false, message: "" };
 
 const SHOW_FIRST_CHOICES: { value: ShowFirst; title: string; detail: string }[] = [
+  { value: "mix", title: "Mix", detail: "The word, a gap, the meaning, in turn" },
   { value: "front", title: "Word first", detail: "See the word, say its meaning" },
   { value: "back", title: "Meaning first", detail: "See the meaning, name the word" },
 ];
@@ -41,7 +42,7 @@ export function SettingsForm({ deck }: { deck: DeckSettings }) {
 
       <fieldset>
         <legend className={label}>Show first</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-high p-1">
+        <div className="grid grid-cols-1 gap-1 rounded-2xl bg-surface-high p-1 sm:grid-cols-3">
           {SHOW_FIRST_CHOICES.map((choice) => (
             <label key={choice.value} className="cursor-pointer">
               <input
@@ -59,7 +60,8 @@ export function SettingsForm({ deck }: { deck: DeckSettings }) {
           ))}
         </div>
         <p className="mt-1.5 text-xs text-ink-muted">
-          Which side faces up before you flip, in review and practice.
+          What faces up before you flip in review. Mix fills the gap from the sentences Learn wrote, and
+          writes them for older words in the background. Practice shows the word first on Mix.
         </p>
       </fieldset>
 

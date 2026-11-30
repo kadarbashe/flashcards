@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 
 import { ArrowIcon, FlipIcon, MoreIcon } from "@/components/icons";
 import type { ReviewCardView } from "@/lib/decks";
-import type { ShowFirst } from "@/lib/show-first";
 
 import { CardAnswer, CardPrompt, faceLabel } from "./card-sides";
 import { MOVES, stateChip } from "./grades";
@@ -49,7 +48,6 @@ export function ReviewCard({
   deckName,
   onDelete,
   aiVoice,
-  showFirst,
 }: {
   card: ReviewCardView;
   flipped: boolean;
@@ -65,8 +63,6 @@ export function ReviewCard({
   onDelete: () => void;
   /** Read the word aloud with the AI voice, falling back to the device's. */
   aiVoice: boolean;
-  /** The side facing up before the flip: the word, or the meaning. */
-  showFirst: ShowFirst;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -127,7 +123,7 @@ export function ReviewCard({
       className={`anim-card-in absolute inset-0 cursor-grab active:cursor-grabbing ${SWIPE_SURFACE}`}
       role="group"
       aria-roledescription="flashcard"
-      aria-label={faceLabel(card, showFirst, flipped)}
+      aria-label={faceLabel(card, card.question, flipped)}
     >
       <div className="h-full [perspective:1400px]">
         <div
@@ -138,7 +134,7 @@ export function ReviewCard({
           <Face hidden={flipped}>
             <FaceTop chip={chip} label={card.stateLabel} position={position} total={total} />
             <div className="flex flex-1 items-center justify-center overflow-y-auto px-2 py-4">
-              <CardPrompt card={card} showFirst={showFirst} />
+              <CardPrompt card={card} question={card.question} />
             </div>
             <p className="flex items-center justify-center gap-1.5 text-sm font-bold text-paper-muted">
               <FlipIcon className="h-4 w-4" />
@@ -149,7 +145,7 @@ export function ReviewCard({
           <Face back hidden={!flipped}>
             <FaceTop chip={chip} label={card.stateLabel} position={position} total={total} />
             <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-2 py-4 text-center">
-              <CardAnswer card={card} showFirst={showFirst} aiVoice={aiVoice} divider />
+              <CardAnswer card={card} question={card.question} aiVoice={aiVoice} divider />
             </div>
             <p className="flex items-center justify-center gap-2 text-sm font-bold text-paper-muted">
               <ArrowIcon direction="left" className="h-4 w-4" />

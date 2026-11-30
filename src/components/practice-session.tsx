@@ -17,7 +17,8 @@ import { ArrowIcon, BoltIcon, FlipIcon, PlayIcon, ShuffleIcon } from "@/componen
 import { iconButton, panel, primaryButton, secondaryButton } from "@/components/ui";
 import { MIN_BLITZ_CARDS } from "@/lib/blitz";
 import type { PracticeCard } from "@/lib/decks";
-import type { ShowFirst } from "@/lib/show-first";
+import { fixedQuestion } from "@/lib/question";
+import { practiceSide, type ShowFirst } from "@/lib/show-first";
 import { shuffled } from "@/lib/shuffle";
 
 /** Each card gets the next colour in this ring, so neighbours never match. */
@@ -55,7 +56,7 @@ export function PracticeSession({
   cards: PracticeCard[];
   /** Read words aloud with the AI voice, falling back to the device's. */
   aiVoice: boolean;
-  /** The side facing up before the flip: the word, or the meaning. */
+  /** The deck's Show first. Practice does not rotate, so Mix shows the word. */
   showFirst: ShowFirst;
 }) {
   const [order, setOrder] = useState(cards);
@@ -345,6 +346,7 @@ function SwipeCard({
   aiVoice: boolean;
   showFirst: ShowFirst;
 }) {
+  const question = fixedQuestion(practiceSide(showFirst));
   const element = useRef<HTMLDivElement>(null);
   const swipe = useSwipe(element, {
     axis: "x",
@@ -380,7 +382,7 @@ function SwipeCard({
       className={`${enter} absolute inset-0 cursor-grab active:cursor-grabbing ${SWIPE_SURFACE}`}
       role="group"
       aria-roledescription="flashcard"
-      aria-label={faceLabel(card, showFirst, flipped)}
+      aria-label={faceLabel(card, question, flipped)}
     >
       <div className="h-full [perspective:1400px]">
         <div
@@ -398,7 +400,7 @@ function SwipeCard({
               Practice
             </span>
             <div className="flex flex-1 items-center justify-center overflow-y-auto px-2 py-4">
-              <CardPrompt card={card} showFirst={showFirst} />
+              <CardPrompt card={card} question={question} />
             </div>
             <p className="flex items-center justify-center gap-1.5 text-sm font-bold opacity-70">
               <FlipIcon className="h-4 w-4" />
@@ -415,7 +417,7 @@ function SwipeCard({
               Answer
             </span>
             <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-2 py-4 text-center">
-              <CardAnswer card={card} showFirst={showFirst} aiVoice={aiVoice} />
+              <CardAnswer card={card} question={question} aiVoice={aiVoice} />
             </div>
             <p className="flex items-center justify-center gap-2 text-sm font-bold text-paper-muted">
               <ArrowIcon direction="left" className="h-4 w-4" />

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 
 import { ReviewSession } from "@/components/review-session";
 import { SetupNotice } from "@/components/setup-notice";
@@ -9,6 +10,7 @@ import { getDeck, getNextCard, type DeckSettings, type NextCardResult } from "@/
 import { isFrameworkControlFlow } from "@/lib/next-errors";
 import { aiVoiceReady } from "@/lib/pronunciation";
 import { requestTimeZone } from "@/lib/request-time-zone";
+import { LESSONS_PER_SESSION, writeReviewLessons } from "@/lib/review-lessons";
 import { getPlayerStats, type PlayerStats } from "@/lib/stats";
 
 export default async function ReviewPage({ params }: PageProps<"/decks/[id]/review">) {
@@ -28,6 +30,12 @@ export default async function ReviewPage({ params }: PageProps<"/decks/[id]/revi
     return <SetupNotice error={error} />;
   }
 
+  // Mix gaps sentences; words with none get them written while you review.
+  if (data.deck.showFirst === "mix") {
+    const deckId = data.deck.id;
+    after(() => writeReviewLessons(deckId, LESSONS_PER_SESSION));
+  }
+
   const { counts } = data.queue;
   const cardCount = counts.newCards + counts.learning + counts.review + counts.scheduled;
 
@@ -39,7 +47,6 @@ export default async function ReviewPage({ params }: PageProps<"/decks/[id]/revi
       initialPlayer={data.player}
       canBlitz={cardCount >= MIN_BLITZ_CARDS}
       aiVoice={aiVoiceReady()}
-      showFirst={data.deck.showFirst}
     />
   );
 }
