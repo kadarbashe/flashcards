@@ -3,8 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   async redirects() {
     return [
-      // The old sign-in page. Clerk signs you in from a modal on any page now,
-      // so old bookmarks land on the home screen instead of a 404.
+      // The old sign-in page. Every private page has the sign-in form now, so
+      // old bookmarks land on the home screen instead of a 404.
       { source: "/login", destination: "/", permanent: true },
     ];
   },

@@ -670,15 +670,18 @@ In the Clerk dashboard, keep the **Access mode** page on **Invite-only** and add
 yourself under **Users**. Anyone the instance lets in sees all the data, so that
 setting is part of the app's security.
 
-There is no sign-in page. Signed out, the **Sign in** pill in the top right and
-the **Sign in** button on any private page open Clerk's sign-in modal. Signed
-in, the same corner holds your avatar, with your name beside it on wider
+There is no sign-in page. Signed out, every private page shows Clerk's sign-in
+form under a "Welcome back" heading, and signing in there leaves you on that
+page. The form keeps its steps in the URL's `#`, so it needs no route of its
+own. The **Sign in** pill in the top right opens the same form in a modal, which
+is how you sign in from a public page like How to play. Signed in, the same
+corner holds your avatar, with your name beside it on wider
 screens, and a menu: Your week, Collection, How to play, Manage account, Sign
 out. On phones it sits fixed in the corner and steps aside on the full-screen
 games, like the tab bar. The old `/login` address redirects to the home screen.
 
 The live app runs on Clerk's development instance (`pk_test_...`), which shows a
-small "Development mode" badge in its modals. A production instance needs a
+small "Development mode" badge under its forms. A production instance needs a
 custom domain; `*.vercel.app` does not qualify.
 
 ### Where the check happens
@@ -703,7 +706,7 @@ Next to the data, not in front of it:
 
 Client code that needs the user id reads it from Clerk's `useAuth()`.
 
-Clerk's modals use its shadcn theme. `globals.css` points shadcn's variable
+Clerk's forms and menus use its shadcn theme. `globals.css` points shadcn's variable
 names (`--card`, `--primary`, ...) at the app's own colours, and puts Clerk's
 styles in a `clerk` CSS layer below Tailwind's utilities, so the classes passed
 to the account button win.

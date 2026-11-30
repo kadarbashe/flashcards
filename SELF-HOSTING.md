@@ -127,7 +127,7 @@ You don't need to save or commit anything in the Codespace.
    | `CRON_SECRET` | From step 4, if you did it |
 5. Click **Deploy**. The build takes one to three minutes.
 6. When the congratulations screen appears, click **Continue to Dashboard**. Your app's address is listed under **Domains**, something like `flashcards-abc123.vercel.app`. Open it.
-7. Click **Sign in** and use the email and password from step 3.
+7. Sign in with the email and password from step 3. The sign-in box is right there on the first page.
 
 The sign-in box shows a small "Development mode" label. That's expected: Clerk's other mode needs a web address you own, and this one works fine for your own flashcards.
 
@@ -169,7 +169,7 @@ Vercel spots the change and rebuilds your app within a few minutes. Your decks a
 
 ## If something goes wrong
 
-**The build fails with "Missing publishableKey", or the Sign in button does nothing.**
+**The build fails with "Missing publishableKey", or no sign-in box appears under "Welcome back".**
 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is missing or has a typo in its name. Fix it in Vercel and redeploy.
 
 **The sign-in box says sign-ups are restricted, or doesn't know your email.**

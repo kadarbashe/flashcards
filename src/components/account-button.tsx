@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 
 import { AlbumIcon, ChartIcon, HelpIcon, UserIcon } from "@/components/icons";
 import { showsPhoneChrome } from "@/components/tab-bar";
-import { primaryButton } from "@/components/ui";
 
 /**
  * The account button's outline. The signed-out pill and Clerk's own trigger
@@ -79,15 +78,5 @@ export function PhoneAccountButton() {
 
   return (
     <AccountButton className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-[max(1rem,env(safe-area-inset-right))] z-40 md:hidden" />
-  );
-}
-
-/** The big "Sign in" on a private page seen signed out. Opens Clerk's modal. */
-export function SignInCallToAction() {
-  const clerk = useClerk();
-  return (
-    <button type="button" onClick={() => clerk.openSignIn()} className={`${primaryButton} w-full`}>
-      Sign in
-    </button>
   );
 }
