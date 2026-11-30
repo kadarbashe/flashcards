@@ -4,13 +4,13 @@ An Anki-style spaced-repetition app: decks of cards, a review session graded
 with **Again / Hard / Good / Easy**, and a scheduler that decides when each card
 comes back.
 
-Next.js 16 (App Router) · MongoDB via Mongoose · Tailwind v4 · Google Sans · TypeScript.
+Next.js 16 (App Router) · MongoDB via Mongoose · Clerk · Tailwind v4 · Google Sans · TypeScript.
 
 ## Getting started
 
 ```bash
 npm install
-cp .env.example .env.local   # then paste your MongoDB Atlas URI
+cp .env.example .env.local   # then paste your MongoDB Atlas URI and Clerk keys
 npm run dev
 ```
 
@@ -649,64 +649,72 @@ curb | (verb) To limit or reduce something unwanted. | I am trying to curb my la
 
 ## Signing in
 
-The web app is behind a single account, using Auth.js (`next-auth` v5) with a
-Credentials provider. There is no user collection: the account is two
-environment variables, because a table that only ever holds one row is a table
-that only ever holds one row.
+The web app is behind one account, held by [Clerk](https://clerk.com). There is
+no user collection and no document names a user: the app has one owner, and
+Clerk's **Invite-only** access mode (`restricted` in the API) means nobody else
+can make an account. Why
+it is built this way is in
+[docs/adr/0001-clerk-holds-the-account.md](docs/adr/0001-clerk-holds-the-account.md).
 
-```bash
-npm run set-password
+Put the two keys from the Clerk dashboard's **API keys** page in `.env.local`,
+and in Vercel's environment for the deployed app:
+
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
+CLERK_SECRET_KEY=sk_...
 ```
 
-That asks for an email and a password (not echoed), writes `AUTH_USER_EMAIL`
-and a bcrypt hash of the password to `.env.local`, and generates `AUTH_SECRET`
-if it is missing. Restart the server afterwards.
+The publishable key is read at build time, so redeploy after changing it.
 
-To set the same account on the deployed app as well:
+In the Clerk dashboard, keep the **Access mode** page on **Invite-only** and add
+yourself under **Users**. Anyone the instance lets in sees all the data, so that
+setting is part of the app's security.
 
-```bash
-npm run set-password -- --vercel
-```
+There is no sign-in page. Signed out, the **Sign in** pill in the top right and
+the **Sign in** button on any private page open Clerk's sign-in modal. Signed
+in, the same corner holds your avatar, with your name beside it on wider
+screens, and a menu: Your week, Collection, How to play, Manage account, Sign
+out. On phones it sits fixed in the corner and steps aside on the full-screen
+games, like the tab bar. The old `/login` address redirects to the home screen.
 
-which additionally pushes both values to Vercel's production environment, with
-the hash unescaped -- see below for why that distinction matters. Redeploy
-afterwards, since changing environment variables does not rebuild on its own.
-
-**Escape the `$` signs if you write the hash by hand.** Dotenv expands `$NAME`
-as a variable reference -- in double quotes, in single quotes and unquoted
-alike -- and a bcrypt hash looks like `$2b$12$...`, so an unescaped one is read
-as three undefined variables and arrives as an empty string. Nothing warns you;
-the app just says no account is configured. Written by hand it is
-`AUTH_PASSWORD_HASH="\$2b\$12\$..."`. On Vercel, paste the hash raw -- host
-environment variables are not expanded, so backslashes there would become part
-of the password hash.
+The live app runs on Clerk's development instance (`pk_test_...`), which shows a
+small "Development mode" badge in its modals. A production instance needs a
+custom domain; `*.vercel.app` does not qualify.
 
 ### Where the check happens
 
-Three layers, deliberately:
+Next to the data, not in front of it:
 
-- **`src/proxy.ts`** redirects signed-out browsers to `/login`, keeping the
-  path they wanted so they land where they meant to. This is `proxy.ts` and not
-  `middleware.ts`: Next 16 deprecated the `middleware` convention and renamed
-  it, and Auth.js's own documentation has not caught up -- a `middleware.ts`
-  here does nothing at all. Proxy also runs on the Node.js runtime by default
-  in Next 16, so none of the usual edge-safe config splitting is needed.
-- **Every Server Action** calls `requireSession()` first. Actions are POST
-  endpoints that can be hit directly without a page ever rendering, and a gate
-  that lives only in middleware is one routing mistake away from being no gate.
-- **`verifyOwner`** always runs a bcrypt comparison, even when the email is
-  already known to be wrong, against a hash nothing matches. Returning early
-  would make an unknown address answer in microseconds and the real one take
-  the ~200ms bcrypt costs, which turns the form into an oracle for which
-  address owns the account.
+- **`src/proxy.ts`** is a bare `clerkMiddleware()`. It lets Clerk read the
+  session on every request and decides nothing about access. It is `proxy.ts`,
+  not `middleware.ts`: Next 16 renamed the convention, and a `middleware.ts`
+  here does nothing at all.
+- **`currentUserId()`** (`src/lib/current-user.ts`) is the only way server code
+  learns who is signed in: `(await auth()).userId`, or `null`. Nothing reads a
+  user id from a request body.
+- **Every private page** calls it first and shows the sign-in screen on `null`,
+  before touching the database. A check in the layout would not do, since
+  layouts do not re-render on every navigation.
+- **Every Route Handler** that serves your data (`/api/speech`, `/find/chat`,
+  `/recap/image`) answers **401** on `null`.
+- **Every Server Action** calls `requireSession()` first, which throws on
+  `null`. Actions are POST endpoints reached by id, so no path matcher would
+  cover them.
 
-Missing configuration locks everyone out rather than letting anyone in: with no
-`AUTH_USER_EMAIL` or `AUTH_PASSWORD_HASH`, `verifyOwner` rejects every attempt
-and the login page says so instead of silently accepting.
+Client code that needs the user id reads it from Clerk's `useAuth()`.
 
-### The HTTP API is separate
+Clerk's modals use its shadcn theme. `globals.css` points shadcn's variable
+names (`--card`, `--primary`, ...) at the app's own colours, and puts Clerk's
+styles in a `clerk` CSS layer below Tailwind's utilities, so the classes passed
+to the account button win.
 
-`/api/decks/**` is excluded from the sign-in gate and keeps its own
-`x-api-key` check, because it is called from Postman and scripts that have no
-browser cookie. Gating it on a session would break every batch import. It fails
-closed too: no `FLASHCARDS_API_KEY` configured means **503**, never 200.
+### The HTTP API and the cron job are separate
+
+`/api/decks/**` never has a session: it is called from Postman and scripts
+with no browser cookie. It keeps its own `x-api-key` check against
+`FLASHCARDS_API_KEY` and fails closed: no key configured means **503**, never
+200. Clerk's own API keys are not accepted there, which is why the API-keys tab
+is hidden in Manage account.
+
+`/api/cron/reminders` is called by Vercel Cron and checks `CRON_SECRET`
+instead.
