@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ArrowIcon, PlayIcon } from "@/components/icons";
 import { iconButton } from "@/components/ui";
-import { transcriptPanel, transcriptSlot, videoFrame, watchGrid } from "@/components/watch/layout";
+import { titleRow, transcriptPanel, transcriptSlot, videoFrame, watchGrid } from "@/components/watch/layout";
 import { TranscriptUpload } from "@/components/watch/transcript-upload";
 import { useYouTubePlayer } from "@/components/watch/use-youtube-player";
 import { WordSheet, type DeckOption, type WordPick } from "@/components/watch/word-sheet";
@@ -178,7 +178,7 @@ export function WatchSession({
           )}
         </div>
 
-        <div className="flex items-start gap-3 xl:col-start-1 xl:row-start-2">
+        <div className={`flex items-start gap-3 ${titleRow}`}>
           <Link href="/watch" className={iconButton} aria-label="Back to videos">
             <ArrowIcon direction="left" className="h-5 w-5" />
           </Link>

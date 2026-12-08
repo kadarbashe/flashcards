@@ -70,13 +70,15 @@ export function AccountButton({ className = "" }: { className?: string }) {
 
 /**
  * The account button on phones, where the header is hidden: fixed in the top
- * right, and gone on the full-screen games like the tab bar.
+ * right, and gone on the full-screen games like the tab bar. It also steps
+ * aside on a video (a `data-wide` page), which has the top of the screen to
+ * itself.
  */
 export function PhoneAccountButton() {
   const pathname = usePathname();
   if (!showsPhoneChrome(pathname)) return null;
 
   return (
-    <AccountButton className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-[max(1rem,env(safe-area-inset-right))] z-40 md:hidden" />
+    <AccountButton className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-[max(1rem,env(safe-area-inset-right))] z-40 md:hidden wide:hidden" />
   );
 }

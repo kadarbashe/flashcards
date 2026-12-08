@@ -15,7 +15,8 @@
 
 /*
  * `wide:` applies on a page that marks itself with `data-wide`. The watch
- * screen does, to drop the usual centred column and use the whole window.
+ * screen does, to drop the usual centred column and use the whole window
+ * (edge to edge on phones, without the account button).
  */
 @custom-variant wide (&:where(body:has([data-wide]) *));
 

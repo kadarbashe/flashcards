@@ -103,7 +103,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <SessionControls />
             </div>
           </header>
-          <main className="mx-auto max-w-6xl wide:max-w-none px-[max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))] pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] sm:px-[max(1.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] md:pt-8 max-md:tabbar:pt-[calc(env(safe-area-inset-top)+4rem)] max-md:tabbar:pb-[calc(env(safe-area-inset-bottom)+6.75rem)]">
+          {/*
+           * A video (a `data-wide` page) runs edge to edge on phones, with just
+           * a little room at the top. Its top padding is marked important
+           * because the `tabbar:` padding would otherwise win.
+           */}
+          <main className="mx-auto max-w-6xl wide:max-w-none px-[max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))] pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] sm:px-[max(1.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] md:pt-8 max-md:tabbar:pt-[calc(env(safe-area-inset-top)+4rem)] max-md:tabbar:pb-[calc(env(safe-area-inset-bottom)+6.75rem)] max-md:wide:px-[max(env(safe-area-inset-left),env(safe-area-inset-right))] max-md:wide:pt-[calc(env(safe-area-inset-top)+0.75rem)]!">
             {children}
           </main>
           <PhoneTabs />
