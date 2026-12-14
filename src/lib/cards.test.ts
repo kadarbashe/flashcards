@@ -188,6 +188,84 @@ describe("addCardsToDeck", () => {
   });
 });
 
+describe("a deck's card limit", () => {
+  async function limitedDeck(maxCards: number | null): Promise<string> {
+    const deck = await Deck.create({ name: "Limited", maxCards });
+    return String(deck._id);
+  }
+
+  it("adds freely with no limit, on a deck saved before the field existed too", async () => {
+    const deckId = await seedDeck();
+    await Deck.collection.updateOne({ _id: new mongoose.Types.ObjectId(deckId) }, { $unset: { maxCards: "" } });
+
+    const result = await addCardsToDeck(deckId, [
+      { front: "a", back: "1" },
+      { front: "b", back: "2" },
+    ]);
+    assert.equal(result.ok && result.added, 2);
+    assert.equal(result.ok && result.overLimit, 0);
+    assert.equal(result.ok && result.maxCards, null);
+  });
+
+  it("fills the deck in the order sent and counts the rest as over the limit", async () => {
+    const deckId = await limitedDeck(3);
+    await addCardsToDeck(deckId, [{ front: "a", back: "1" }]);
+
+    const result = await addCardsToDeck(deckId, [
+      { front: "b", back: "2" },
+      { front: "c", back: "3" },
+      { front: "d", back: "4" },
+    ]);
+    assert.ok(result.ok);
+    assert.equal(result.added, 2);
+    assert.equal(result.overLimit, 1);
+    assert.equal(result.maxCards, 3);
+    assert.equal(result.cardCount, 3);
+    assert.deepEqual(
+      (await Card.find({ deckId }).sort({ front: 1 }).lean()).map((card) => card.front),
+      ["a", "b", "c"],
+    );
+  });
+
+  it("adds nothing to a full deck, and still calls duplicates duplicates", async () => {
+    const deckId = await limitedDeck(1);
+    await addCardsToDeck(deckId, [{ front: "a", back: "1" }]);
+
+    const result = await addCardsToDeck(deckId, [
+      { front: "a", back: "1" },
+      { front: "b", back: "2" },
+    ]);
+    assert.ok(result.ok);
+    assert.equal(result.added, 0);
+    assert.equal(result.duplicatesInDeck, 1);
+    assert.equal(result.overLimit, 1);
+    assert.equal(await Card.countDocuments({ deckId }), 1);
+  });
+
+  it("keeps every card when the limit drops below the count, and takes no new ones", async () => {
+    const deckId = await limitedDeck(null);
+    await addCardsToDeck(deckId, [
+      { front: "a", back: "1" },
+      { front: "b", back: "2" },
+      { front: "c", back: "3" },
+    ]);
+    await Deck.updateOne({ _id: deckId }, { maxCards: 2 });
+
+    const result = await addCardsToDeck(deckId, [{ front: "d", back: "4" }]);
+    assert.ok(result.ok);
+    assert.equal(result.added, 0);
+    assert.equal(result.overLimit, 1);
+    assert.equal(result.cardCount, 3);
+    assert.equal(await Card.countDocuments({ deckId }), 3);
+  });
+
+  it("refuses a limit that is not a whole number of 1 or more", async () => {
+    for (const maxCards of [0, -1, 2.5]) {
+      await assert.rejects(Deck.create({ name: `Bad ${maxCards}`, maxCards }), String(maxCards));
+    }
+  });
+});
+
 describe("extractCardList", () => {
   it("accepts a bare array", () => {
     assert.deepEqual(extractCardList([{ front: "a" }]), [{ front: "a" }]);
@@ -273,6 +351,38 @@ describe("POST /api/decks/[deck]/cards", () => {
     const body = await repeat.json();
     assert.equal(body.added, 0);
     assert.equal(body.skipped.alreadyInDeck, 1);
+  });
+
+  it("409s with a clear error when the deck is full", async () => {
+    const deck = await Deck.create({ name: "Small", maxCards: 1 });
+    await postCards(jsonRequest([{ front: "hola", back: "hello" }]), context(String(deck._id)));
+
+    const response = await postCards(jsonRequest([{ front: "adios", back: "bye" }]), context(String(deck._id)));
+    assert.equal(response.status, 409);
+    const body = await response.json();
+    assert.equal(body.error, "Small has reached its limit of 1 card.");
+    assert.equal(body.added, 0);
+    assert.equal(body.skipped.overLimit, 1);
+    assert.deepEqual(body.limit, { maxCards: 1, cards: 1 });
+  });
+
+  it("adds what fits and reports the rest when a batch overflows the limit", async () => {
+    const deck = await Deck.create({ name: "Small", maxCards: 2 });
+    const response = await postCards(
+      jsonRequest([
+        { front: "uno", back: "one" },
+        { front: "dos", back: "two" },
+        { front: "tres", back: "three" },
+      ]),
+      context(String(deck._id)),
+    );
+
+    assert.equal(response.status, 201);
+    const body = await response.json();
+    assert.equal(body.added, 2);
+    assert.equal(body.skipped.overLimit, 1);
+    assert.equal(body.error, undefined);
+    assert.deepEqual(body.limit, { maxCards: 2, cards: 2 });
   });
 
   it("refuses a request with no key", async () => {

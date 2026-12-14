@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { updateDeckSettings, type FormState } from "@/app/actions";
+import { cardCountLabel, MAX_CARDS_CEILING } from "@/lib/deck-limit";
 import type { DeckSettings } from "@/lib/decks";
 import type { ShowFirst } from "@/lib/show-first";
 import { field, label, primaryButton } from "@/components/ui";
@@ -15,11 +16,13 @@ const SHOW_FIRST_CHOICES: { value: ShowFirst; title: string; detail: string }[] 
   { value: "back", title: "Meaning first", detail: "See the meaning, name the word" },
 ];
 
-export function SettingsForm({ deck }: { deck: DeckSettings }) {
+/** `cardCount` is every card in the deck now, for the card limit's note. */
+export function SettingsForm({ deck, cardCount }: { deck: DeckSettings; cardCount: number }) {
   const [state, formAction, isPending] = useActionState(
     updateDeckSettings,
     initialState,
   );
+  const overLimit = deck.maxCards !== null && cardCount > deck.maxCards;
 
   return (
     <form action={formAction} className="space-y-3">
@@ -38,6 +41,29 @@ export function SettingsForm({ deck }: { deck: DeckSettings }) {
           maxLength={500}
           className={field}
         />
+      </label>
+
+      <label className="block">
+        <span className={label}>
+          Card limit <span className="font-normal">(optional)</span>
+        </span>
+        <input
+          name="maxCards"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_CARDS_CEILING}
+          step={1}
+          defaultValue={deck.maxCards ?? ""}
+          placeholder="No limit"
+          aria-describedby="max-cards-note"
+          className={`${field} sm:max-w-48`}
+        />
+        <span id="max-cards-note" className="mt-1.5 block text-xs text-ink-muted">
+          The most cards this deck can hold. Leave it empty for no limit. Now:{" "}
+          <b className={overLimit ? "text-again" : "text-ink"}>{cardCountLabel(cardCount, deck.maxCards)}</b>.
+          {overLimit && " It keeps every card, but takes no new ones until it is under the limit."}
+        </span>
       </label>
 
       <fieldset>
@@ -98,7 +124,7 @@ export function SettingsForm({ deck }: { deck: DeckSettings }) {
         <button
           type="submit"
           disabled={isPending}
-          className={primaryButton}
+          className={`${primaryButton} shrink-0`}
         >
           {isPending ? "Saving..." : "Save settings"}
         </button>

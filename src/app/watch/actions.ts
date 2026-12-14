@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth-guard";
 import { addCardsToDeck, removeCard } from "@/lib/cards";
 import { defineInContext } from "@/lib/ai-meaning";
+import { deckFullMessage } from "@/lib/deck-limit";
 import type { LookupOutcome } from "@/lib/dictionary";
 import { parseVideoId, type SavedCard } from "@/lib/transcript";
 import { saveUploadedTranscript, type UploadOutcome } from "@/lib/transcripts-db";
@@ -63,6 +64,12 @@ export async function addWordToDeck(input: WordCardInput): Promise<AddWordOutcom
   ]);
   if (!result.ok) return { ok: false, message: "That deck no longer exists." };
   if (result.rejected.length > 0) return { ok: false, message: result.rejected[0].reason };
+  if (result.overLimit > 0 && result.maxCards !== null) {
+    return {
+      ok: false,
+      message: `${deckFullMessage(result.deck.name, result.maxCards)} Pick another deck, or raise its limit in Deck settings.`,
+    };
+  }
   if (result.added === 0) return { ok: false, message: `“${front}” is already in ${result.deck.name}.` };
 
   revalidatePath("/");

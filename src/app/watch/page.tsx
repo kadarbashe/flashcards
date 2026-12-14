@@ -8,6 +8,7 @@ import { SignInScreen } from "@/components/sign-in-screen";
 import { field, iconButton, panel, primaryButton } from "@/components/ui";
 import { WatchSession } from "@/components/watch/watch-session";
 import { currentUserId } from "@/lib/current-user";
+import { roomLeft } from "@/lib/deck-limit";
 import { listDecks } from "@/lib/decks";
 import { aiVoiceReady } from "@/lib/pronunciation";
 import { parseStartTime, parseVideoId } from "@/lib/transcript";
@@ -70,7 +71,11 @@ export default async function WatchPage({ searchParams }: PageProps<"/watch">) {
       listSavedCards(),
     ]);
     outcome = transcript;
-    decks = deckList.map((deck) => ({ id: deck.id, name: deck.name }));
+    decks = deckList.map((deck) => ({
+      id: deck.id,
+      name: deck.name,
+      full: roomLeft(deck.totalCards, deck.maxCards) === 0,
+    }));
     savedCards = cards;
   } catch (error) {
     return <SetupNotice error={error} />;

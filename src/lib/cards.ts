@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, ReviewLog } from "@/lib/db/models";
+import { readMaxCards, roomLeft } from "@/lib/deck-limit";
 
 /** Long enough for a paragraph-sized answer, short enough to catch a bad paste. */
 const MAX_FIELD_LENGTH = 2000;
@@ -27,6 +28,12 @@ export interface AddCardsResult {
   /** Fronts repeated inside this one batch. */
   duplicatesInBatch: number;
   rejected: RejectedCard[];
+  /** New cards left out because the deck reached its card limit. */
+  overLimit: number;
+  /** The deck's card limit, or null for none. */
+  maxCards: number | null;
+  /** Cards in the deck once this batch is in. */
+  cardCount: number;
 }
 
 export type AddCardsOutcome =
@@ -98,9 +105,14 @@ export interface AddCardsOptions {
 /**
  * Add cards to a deck, from any source.
  *
- * The manual form, the pasted-text import and the HTTP API all funnel through
- * here, so validation, de-duplication and the shape of the result are the same
- * whichever door the cards came in by.
+ * The manual form, the pasted-text import, the watch screen's word sheet and
+ * the HTTP API all funnel through here, so validation, de-duplication, the
+ * deck's card limit and the shape of the result are the same whichever door
+ * the cards came in by.
+ *
+ * A deck with a card limit takes new cards in the order sent until it is full,
+ * and counts the rest in `overLimit`. Duplicates and invalid entries are
+ * reported as such, not as over the limit.
  */
 export async function addCardsToDeck(
   deckIdOrName: string,
@@ -139,10 +151,14 @@ export async function addCardsToDeck(
     (card) => !existingFronts.has(card.front.toLowerCase()),
   );
 
+  const maxCards = readMaxCards(deck.maxCards);
+  // slice(0, Infinity) keeps everything when there is no limit.
+  const accepted = fresh.slice(0, roomLeft(existing.length, maxCards));
+
   const inserted =
-    fresh.length > 0
+    accepted.length > 0
       ? await Card.insertMany(
-          fresh.map((card) => ({
+          accepted.map((card) => ({
             deckId: deck._id,
             front: card.front,
             back: card.back,
@@ -164,6 +180,9 @@ export async function addCardsToDeck(
     duplicatesInDeck: candidates.length - fresh.length,
     duplicatesInBatch,
     rejected,
+    overLimit: fresh.length - accepted.length,
+    maxCards,
+    cardCount: existing.length + inserted.length,
   };
 }
 

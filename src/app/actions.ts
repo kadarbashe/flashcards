@@ -16,6 +16,7 @@ import {
   type QueueOptions,
 } from "@/lib/decks";
 import { addCardsToDeck } from "@/lib/cards";
+import { cardCountLabel, deckFullMessage, parseMaxCards } from "@/lib/deck-limit";
 import { setFsrsSettings, type FsrsSettings } from "@/lib/fsrs-db";
 import { parseCards, SEPARATORS, type SeparatorName } from "@/lib/import";
 import type { LearnTask } from "@/lib/learn";
@@ -123,17 +124,35 @@ export async function updateDeckSettings(
     return { ok: false, message: "Learning steps need at least one value, in minutes." };
   }
 
+  const maxCards = parseMaxCards(text(formData, "maxCards"));
+  if (!maxCards.ok) return { ok: false, message: maxCards.message };
+
   await connectToDatabase();
-  await Deck.findByIdAndUpdate(id, {
+  const deck = await Deck.findByIdAndUpdate(id, {
     name: text(formData, "name") || undefined,
     description: text(formData, "description"),
     learningStepsMinutes: steps,
     relearningStepsMinutes: relearningSteps,
     showFirst: parseShowFirst(text(formData, "showFirst")),
+    maxCards: maxCards.value,
   });
+  if (!deck) return { ok: false, message: "That deck no longer exists." };
 
   revalidatePath("/");
   revalidatePath(`/decks/${id}`);
+
+  // A limit below what the deck holds keeps every card; it only stops new ones.
+  if (maxCards.value !== null) {
+    const cardCount = await Card.countDocuments({ deckId: deck._id });
+    if (cardCount >= maxCards.value) {
+      return {
+        ok: true,
+        message: `Settings saved. The deck is full at ${cardCountLabel(cardCount, maxCards.value)}, so it takes no new cards${
+          cardCount > maxCards.value ? " until it is back under the limit" : ""
+        }.`,
+      };
+    }
+  }
   return { ok: true, message: "Settings saved." };
 }
 
@@ -199,11 +218,23 @@ export async function importCards(
   revalidatePath("/learn");
   revalidatePath(`/decks/${id}`);
 
+  // Nothing went in because the deck was already full: say only that.
+  if (result.added === 0 && result.overLimit > 0 && result.maxCards !== null) {
+    return {
+      ok: false,
+      message: `${deckFullMessage(result.deck.name, result.maxCards)} Raise the limit in Deck settings or delete some cards first.`,
+      details: skipped.map(describeSkipped),
+    };
+  }
+
   const parts = [
     `Added ${result.added} ${result.added === 1 ? "card" : "cards"}${
       result.added > 0 ? (known ? ", straight to review" : " to learn") : ""
     }.`,
   ];
+  if (result.overLimit > 0 && result.maxCards !== null) {
+    parts.push(`${result.overLimit} not added: ${deckFullMessage(result.deck.name, result.maxCards)}`);
+  }
   if (result.duplicatesInDeck > 0) {
     parts.push(`${result.duplicatesInDeck} already in the deck.`);
   }
@@ -240,6 +271,12 @@ export async function createCard(
 
   if (result.rejected.length > 0) {
     return { ok: false, message: result.rejected[0].reason };
+  }
+  if (result.overLimit > 0 && result.maxCards !== null) {
+    return {
+      ok: false,
+      message: `${deckFullMessage(result.deck.name, result.maxCards)} Raise the limit in Deck settings or delete a card first.`,
+    };
   }
   if (result.added === 0) {
     return { ok: false, message: "That question is already in this deck." };

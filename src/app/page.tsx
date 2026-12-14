@@ -34,6 +34,7 @@ import { MIN_BLITZ_CARDS } from "@/lib/blitz";
 import { BOSS_HEARTS, BOSS_MIN_LAPSES } from "@/lib/boss";
 import { getBossScreen, type BossScreen } from "@/lib/boss-db";
 import { currentUserId } from "@/lib/current-user";
+import { cardCountLabel } from "@/lib/deck-limit";
 import { listDecks, type DeckSummary } from "@/lib/decks";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import { getPlayerStats, type PlayerStats } from "@/lib/stats";
@@ -589,7 +590,7 @@ function DeckTile({ deck, delay }: { deck: DeckSummary; delay: number }) {
             {deck.name}
           </Link>
           <p className="mt-0.5 truncate text-sm text-paper-muted">
-            {deck.description || `${deck.totalCards} ${deck.totalCards === 1 ? "card" : "cards"}`}
+            {deck.description || cardCountLabel(deck.totalCards, deck.maxCards)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

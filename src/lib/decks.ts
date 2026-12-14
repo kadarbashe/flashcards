@@ -2,6 +2,7 @@ import mongoose, { type Types } from "mongoose";
 
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, ReviewLog } from "@/lib/db/models";
+import { readMaxCards } from "@/lib/deck-limit";
 import { fsrsConfigFor, fsrsPreviews, getFsrsSettings, type StoredFsrs } from "@/lib/fsrs-db";
 import { questionFor, type Question } from "@/lib/question";
 import { parseShowFirst, type ShowFirst } from "@/lib/show-first";
@@ -35,6 +36,8 @@ export interface DeckSummary {
   dueReview: number;
   scheduled: number;
   blitzBest: number;
+  /** The most cards the deck holds, or null for no limit. */
+  maxCards: number | null;
 }
 
 export interface DeckSettings {
@@ -46,6 +49,8 @@ export interface DeckSettings {
   blitzBest: number;
   /** What faces up before the flip: Mix, the word or the meaning. */
   showFirst: ShowFirst;
+  /** The most cards the deck holds, or null for no limit. */
+  maxCards: number | null;
 }
 
 export interface CardSummary {
@@ -166,6 +171,7 @@ export async function listDecks(): Promise<DeckSummary[]> {
         dueReview,
         scheduled,
         blitzBest: deck.blitzBest ?? 0,
+        maxCards: readMaxCards(deck.maxCards),
       };
     }),
   );
@@ -188,6 +194,8 @@ export async function getDeck(id: string): Promise<DeckSettings | null> {
     blitzBest: deck.blitzBest ?? 0,
     // A deck saved before the setting existed has no field: it reads as Mix.
     showFirst: parseShowFirst(deck.showFirst),
+    // Likewise no limit, for a deck saved before the setting existed.
+    maxCards: readMaxCards(deck.maxCards),
   };
 }
 

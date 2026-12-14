@@ -5,6 +5,7 @@ import type { InferSchemaType, Model } from "mongoose";
 
 const { Schema, model, models } = mongoose;
 
+import { MAX_CARDS_CEILING } from "@/lib/deck-limit";
 import { DEFAULT_DAILY_GOAL, MAX_DAILY_GOAL, MIN_DAILY_GOAL, XP_PER_ANSWER } from "@/lib/game";
 import { DEFAULT_NEW_WORDS, LEARN_TASKS, MAX_NEW_WORDS, MIN_NEW_WORDS } from "@/lib/learn";
 import { DEFAULT_SHOW_FIRST, SHOW_FIRST } from "@/lib/show-first";
@@ -37,6 +38,21 @@ const deckSchema = new Schema(
      * meaning ("back"). Display only; the scheduler never reads it.
      */
     showFirst: { type: String, enum: SHOW_FIRST, default: DEFAULT_SHOW_FIRST },
+    /**
+     * The most cards the deck holds, or null for no limit. A deck saved before
+     * the field existed has none and reads as null. Checked in addCardsToDeck
+     * (src/lib/cards.ts), the one way cards get in.
+     */
+    maxCards: {
+      type: Number,
+      default: null,
+      min: 1,
+      max: MAX_CARDS_CEILING,
+      validate: {
+        validator: (value: number | null) => value === null || Number.isInteger(value),
+        message: "maxCards must be a whole number",
+      },
+    },
   },
   { timestamps: true },
 );

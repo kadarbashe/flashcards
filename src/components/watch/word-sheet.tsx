@@ -16,6 +16,8 @@ import { findSavedCards, type SavedCard } from "@/lib/transcript";
 export interface DeckOption {
   id: string;
   name: string;
+  /** At its card limit, so adding to it would be turned away. */
+  full?: boolean;
 }
 
 export interface WordPick {
@@ -295,7 +297,7 @@ function SheetBody({
               >
                 {decks.map((deck) => (
                   <option key={deck.id} value={deck.id}>
-                    {deck.name}
+                    {deck.full ? `${deck.name} (full)` : deck.name}
                   </option>
                 ))}
               </select>

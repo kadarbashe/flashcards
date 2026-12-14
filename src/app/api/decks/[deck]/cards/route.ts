@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 
 import { checkApiKey } from "@/lib/api-auth";
 import { addCardsToDeck, extractCardList } from "@/lib/cards";
+import { deckFullMessage } from "@/lib/deck-limit";
 import { listCards } from "@/lib/decks";
 
 /**
@@ -21,6 +22,10 @@ import { listCards } from "@/lib/decks";
  * Valid cards are inserted even when others in the batch are not; the response
  * says exactly what happened to each one. Cards whose front already exists in
  * the deck are skipped, so re-posting a batch does not duplicate it.
+ *
+ * A deck with a card limit takes cards until it is full and counts the rest
+ * under `skipped.overLimit`. When the deck was already full and nothing went
+ * in, the answer is 409 with an `error` saying so.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/decks/[deck]/cards">) {
   const failure = checkApiKey(request);
@@ -68,20 +73,27 @@ export async function POST(request: Request, ctx: RouteContext<"/api/decks/[deck
     revalidatePath("/learn");
     revalidatePath(`/decks/${result.deck.id}`);
 
+    const full =
+      result.overLimit > 0 && result.maxCards !== null ? deckFullMessage(result.deck.name, result.maxCards) : null;
+
     // 201 only when something was actually created; a batch that adds nothing
-    // is a successful no-op, not a creation.
+    // is a successful no-op, not a creation, unless the deck was full, which
+    // is a refusal.
     return Response.json(
       {
+        ...(full && result.added === 0 ? { error: full } : {}),
         deck: result.deck,
         added: result.added,
         skipped: {
           alreadyInDeck: result.duplicatesInDeck,
           repeatedInBatch: result.duplicatesInBatch,
           invalid: result.rejected,
+          overLimit: result.overLimit,
         },
+        limit: { maxCards: result.maxCards, cards: result.cardCount },
         cards: result.cards,
       },
-      { status: result.added > 0 ? 201 : 200 },
+      { status: result.added > 0 ? 201 : full ? 409 : 200 },
     );
   } catch (error) {
     return Response.json({ error: describe(error) }, { status: 500 });

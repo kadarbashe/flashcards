@@ -13,6 +13,7 @@ import { SignInScreen } from "@/components/sign-in-screen";
 import { iconButton, panel, primaryButton, secondaryButton } from "@/components/ui";
 import { MIN_BLITZ_CARDS } from "@/lib/blitz";
 import { currentUserId } from "@/lib/current-user";
+import { cardCountLabel, roomLeft } from "@/lib/deck-limit";
 import {
   getDeck,
   getNextCard,
@@ -47,6 +48,10 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
   const { deck, cards, queue } = data;
   const { counts } = queue;
   const dueTotal = counts.newCards + counts.learning + counts.review;
+  // Every card sits in exactly one of the five counts. `cards` stops at 200,
+  // so its length would undercount a big deck.
+  const cardCount = counts.toLearn + counts.newCards + counts.learning + counts.review + counts.scheduled;
+  const full = roomLeft(cardCount, deck.maxCards) === 0;
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -109,10 +114,17 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
           )}
         </div>
         <p className="text-sm text-ink-muted">
-          {cards.length} {cards.length === 1 ? "card" : "cards"}
+          <span className={full ? "font-bold text-again" : undefined}>{cardCountLabel(cardCount, deck.maxCards)}</span>
           {queue.reviewedToday > 0 && <> · {queue.reviewedToday} answered today</>}
         </p>
       </section>
+
+      {full && (
+        <p role="status" className="rounded-2xl border border-again/40 bg-again/10 px-4 py-3 text-sm text-again">
+          <b>This deck is full at {cardCountLabel(cardCount, deck.maxCards)}.</b> It takes no new cards until
+          you raise its limit in Deck settings or delete some.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
         <section className={`${panel} space-y-4`}>
@@ -130,7 +142,11 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
 
       <section className={`${panel} space-y-4`}>
         <h2 className="text-lg font-extrabold">
-          Cards <span className="text-ink-muted">({cards.length})</span>
+          Cards{" "}
+          <span className="text-ink-muted">
+            ({cardCount}
+            {deck.maxCards !== null && ` / ${deck.maxCards}`})
+          </span>
         </h2>
         {cards.length === 0 ? (
           <p className="text-ink-muted">No cards yet. Add or paste some above to get started.</p>
@@ -147,20 +163,21 @@ export default async function DeckPage({ params }: PageProps<"/decks/[id]">) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr] lg:gap-6">
         <section className={`${panel} space-y-4`}>
           <h2 className="text-lg font-extrabold">Deck settings</h2>
-          <SettingsForm deck={deck} />
+          <SettingsForm deck={deck} cardCount={cardCount} />
         </section>
 
         <section className="space-y-3 rounded-3xl border border-again/30 bg-again/5 p-5 sm:p-6">
           <h2 className="text-lg font-extrabold text-again">Delete deck</h2>
           <p className="text-sm text-ink-muted">
-            Removes the deck, its {cards.length} cards and their history. This cannot be undone.
+            Removes the deck, its {cardCount} {cardCount === 1 ? "card" : "cards"} and their history. This cannot be
+            undone.
           </p>
           <DeleteButton
             action={deleteDeck}
             fields={{ deckId: deck.id }}
             title="Delete this deck?"
             name={deck.name}
-            detail={`Its ${cards.length} ${cards.length === 1 ? "card goes" : "cards go"} with it, and all their history. This cannot be undone.`}
+            detail={`Its ${cardCount} ${cardCount === 1 ? "card goes" : "cards go"} with it, and all their history. This cannot be undone.`}
             className="inline-flex min-h-11 items-center rounded-2xl border border-again/50 px-4 text-sm font-bold text-again transition hover:bg-again/15"
           >
             Delete this deck
