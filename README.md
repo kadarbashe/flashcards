@@ -106,6 +106,7 @@ src/lib/
   fsrs-db.ts          which scheduler is in charge, FSRS rebuilt from history, the comparison
   progress.ts         the progress page's sums (pure); -db.ts reads them
   show-first.ts       a deck's Show first setting (pure)
+  deck-limit.ts       a deck's optional card limit (pure); cards.ts enforces it
   question.ts         what a review card asks: the word, a gap or the meaning (pure)
   review-lessons.ts   writes the gap sentences for review words on Mix decks
   game.ts             XP, combo, levels, streak and daily goal (pure)
@@ -674,6 +675,11 @@ POST /api/decks/{deck}/cards
   offending entry.
 - Fronts already in the deck are skipped, so **re-posting a batch does not
   duplicate it**. A batch that adds nothing answers 200 rather than 201.
+- A deck with a **card limit** takes cards in the order sent until it is full
+  and counts the rest under `skipped.overLimit`. When the deck was already
+  full and nothing went in, the answer is **409** with an `error` naming the
+  deck and its limit. `limit` gives the deck's `maxCards` (null for none) and
+  how many `cards` it holds after the batch.
 
 ```json
 {
@@ -682,8 +688,10 @@ POST /api/decks/{deck}/cards
   "skipped": {
     "alreadyInDeck": 0,
     "repeatedInBatch": 0,
-    "invalid": [{ "index": 2, "reason": "front and back must not be empty" }]
+    "invalid": [{ "index": 2, "reason": "front and back must not be empty" }],
+    "overLimit": 0
   },
+  "limit": { "maxCards": null, "cards": 2 },
   "cards": [{ "id": "...", "front": "hola", "back": "hello" }]
 }
 ```
@@ -697,9 +705,10 @@ GET /api/decks/{deck}/cards
 
 Cards created through the API are ordinary new cards: they wait in Learn like
 any other, or with `"known": true` enter the learning ladder on first review.
-The API, the paste import and the
-"Add a card" form all go through the same insert path in `src/lib/cards.ts`, so
-validation and de-duplication behave identically whichever one you use.
+The API, the paste import, the
+"Add a card" form and the watch screen's word sheet all go through the same
+insert path in `src/lib/cards.ts`, so validation, de-duplication and the card
+limit behave identically whichever one you use.
 
 ## Importing
 
@@ -714,6 +723,15 @@ ignored, and anything unusable is reported with its line number rather than
 silently dropped. Fronts already in the deck are skipped, so re-pasting a list
 is harmless. Imported words wait in Learn; tick **I already know these** to
 send them straight to review instead.
+
+**Card limit.** A deck can cap how many cards it holds: set **Card limit** in
+its settings to a whole number, or leave it empty for no limit (the default,
+and what decks from before the setting read as). The deck page and the home
+screen show the count against it, like "48 / 50 cards". A full deck turns new
+cards away with a message saying so, whichever way they come in; an import
+adds what fits and says how many were left out. Lowering the limit below what
+a deck already holds keeps every card ("120 / 100 cards"), and the deck takes
+no new ones until it is back under.
 
 An optional third column is the card's example sentence, shown in italics under
 the answer. Start the back with the part of speech in brackets and the review
