@@ -327,10 +327,13 @@ when a card comes back.
   for 2,000 XP, up to 2 held at once. When a day ends without the goal, a
   held freeze covers it: the streak goes on, and the frozen day does not add
   to it. Freezes are spent only when they can cover every missed day since
-  the streak was last kept, and a freeze never covers a day missed before it
-  was bought, so it cannot repair a streak after the fact. They are spent the
-  first time the app reads the streak after the day ends (opening the app, or
-  the evening reminder). XP spent on freezes comes off the XP shown at the top
+  the streak was last kept. A freeze also covers days missed before it was
+  bought, so buying one the day after a miss repairs the streak. A gap
+  longer than the freezes you can hold, or one with a finished day of goal
+  met after it, stays broken. Held freezes are spent the first time the app
+  reads the streak after the day ends (opening the app, or the evening
+  reminder), and a freeze bought into an open gap is spent as soon as the
+  home screen reloads. XP spent on freezes comes off the XP shown at the top
   of the home screen, not off the level, which counts all the XP ever earned.
 
 ## Blitz

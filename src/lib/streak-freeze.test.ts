@@ -11,7 +11,7 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { Card, Deck, Profile, ReviewLog, StreakFreeze } from "@/lib/db/models";
 import { getPlayerStats } from "@/lib/stats";
-import { cannotBuy, FREEZE_COST, MAX_FREEZES, planFreezes, type HeldFreeze } from "@/lib/streak-freeze";
+import { cannotBuy, FREEZE_COST, MAX_FREEZES, openGap, planFreezes, type HeldFreeze } from "@/lib/streak-freeze";
 import { buyFreeze } from "@/lib/streak-freeze-db";
 
 const goal = 20;
@@ -49,13 +49,50 @@ describe("planFreezes", () => {
     assert.deepEqual(plan({ "2026-11-05": 4 }, [early]), []);
   });
 
-  it("never covers a day missed before the freeze was bought", () => {
+  it("covers yesterday with a freeze bought today", () => {
     const boughtToday: HeldFreeze = { id: "c", boughtDay: today };
-    assert.deepEqual(plan({ "2026-11-05": 20 }, [boughtToday]), []);
+    assert.deepEqual(plan({ "2026-11-05": 20 }, [boughtToday]), [{ id: "c", day: "2026-11-06" }]);
+  });
+
+  it("covers yesterday after today's goal is done", () => {
+    const boughtToday: HeldFreeze = { id: "c", boughtDay: today };
+    assert.deepEqual(plan({ "2026-11-05": 20, [today]: 20 }, [boughtToday]), [{ id: "c", day: "2026-11-06" }]);
+  });
+
+  it("repairs a two-day gap with two freezes bought after it", () => {
+    const one: HeldFreeze = { id: "c", boughtDay: today };
+    const two: HeldFreeze = { id: "d", boughtDay: today };
+    assert.deepEqual(plan({ "2026-11-04": 20 }, [two, one]), [
+      { id: "c", day: "2026-11-05" },
+      { id: "d", day: "2026-11-06" },
+    ]);
+  });
+
+  it("leaves a gap alone once a day after it kept the goal", () => {
+    const boughtToday: HeldFreeze = { id: "c", boughtDay: today };
+    assert.deepEqual(plan({ "2026-11-04": 20, "2026-11-06": 20 }, [boughtToday]), []);
   });
 
   it("carries on from a day an earlier freeze covered", () => {
     assert.deepEqual(plan({ "2026-11-04": 20 }, [later], ["2026-11-05"]), [{ id: "b", day: "2026-11-06" }]);
+  });
+});
+
+describe("openGap", () => {
+  function gap(counts: Record<string, number>, limit = MAX_FREEZES) {
+    return openGap({ counts: new Map(Object.entries(counts)), goal, today, frozen: new Set(), limit });
+  }
+
+  it("lists the days missed since the streak was kept, oldest first", () => {
+    assert.deepEqual(gap({ "2026-11-06": 20 }), []);
+    assert.deepEqual(gap({ "2026-11-05": 20 }), ["2026-11-06"]);
+    assert.deepEqual(gap({ "2026-11-04": 20 }), ["2026-11-05", "2026-11-06"]);
+  });
+
+  it("is empty when the gap is too long or there is no streak", () => {
+    assert.deepEqual(gap({ "2026-11-03": 20 }), []);
+    assert.deepEqual(gap({ "2026-11-04": 20 }, 1), []);
+    assert.deepEqual(gap({}), []);
   });
 });
 
@@ -160,14 +197,47 @@ describe("streak freezes in the database", () => {
     assert.equal(await StreakFreeze.countDocuments({ usedOn: { $type: "string" } }), 1);
   });
 
-  it("does not let a freeze bought after the miss repair it", async () => {
-    await answered("2026-11-05", 20, 200);
-    const { xp } = await getPlayerStats(timeZone, now);
-    await buyFreeze(xp, timeZone, now);
+  it("repairs yesterday with a freeze bought today", async () => {
+    await answered("2026-11-04", 20, 100);
+    await answered("2026-11-05", 20, 100);
+    // The 6th went by with nothing, and no freeze was held.
+    const before = await getPlayerStats(timeZone, now);
+    assert.equal(before.streak, 0);
+    assert.deepEqual(before.repair, { missed: 1, streak: 2 });
 
+    assert.deepEqual(await buyFreeze(before.xp, timeZone, now), { ok: true });
+    const player = await getPlayerStats(timeZone, now);
+    assert.equal(player.streak, 2);
+    assert.equal(player.freezes, 0);
+    assert.equal(player.repair, null);
+    assert.equal(player.lastFrozenDay, "2026-11-06");
+    assert.equal(player.xpToSpend, 4000 - FREEZE_COST);
+  });
+
+  it("needs a freeze for every day of the gap before it repairs it", async () => {
+    await answered("2026-11-04", 50, 100);
+    // The 5th and the 6th went by with nothing.
+    const before = await getPlayerStats(timeZone, now);
+    assert.deepEqual(before.repair, { missed: 2, streak: 1 });
+
+    await buyFreeze(before.xp, timeZone, now);
+    const half = await getPlayerStats(timeZone, now);
+    assert.equal(half.streak, 0);
+    assert.equal(half.freezes, 1);
+    assert.deepEqual(half.repair, { missed: 2, streak: 1 });
+
+    await buyFreeze(half.xp, timeZone, now);
+    const player = await getPlayerStats(timeZone, now);
+    assert.equal(player.streak, 1);
+    assert.equal(player.freezes, 0);
+    assert.equal(player.repair, null);
+  });
+
+  it("offers no repair once the gap is longer than the freezes allowed", async () => {
+    await answered("2026-11-03", 50, 100);
     const player = await getPlayerStats(timeZone, now);
     assert.equal(player.streak, 0);
-    assert.equal(player.freezes, 1);
+    assert.equal(player.repair, null);
   });
 
   it("refuses a second freeze for a day another already covers", async () => {

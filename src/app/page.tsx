@@ -88,9 +88,11 @@ export default async function Home() {
 
   const left = Math.max(0, player.goal - player.today);
   const frozenThisWeek = player.week.some((day) => day.frozen);
-  // The freeze shop stays out of the way until a streak is lost: back at zero
+  // The freeze shop stays out of the way until a streak is lost: while
+  // freezes bought now would still bring it back, or once it is back at zero
   // after having had one.
-  const streakBroken = player.streak === 0 && player.bestStreak > 0;
+  const repair = player.repair;
+  const streakBroken = repair !== null || (player.streak === 0 && player.bestStreak > 0);
   const headline = player.todayDone
     ? "Goal done. Nice work."
     : player.streak > 0
@@ -167,7 +169,9 @@ export default async function Home() {
           {streakBroken && (
             <div className="space-y-2">
               <p className="text-sm font-bold text-[#f2c9a8]">
-                Your streak broke. A freeze covers the next day you miss.
+                {repair
+                  ? repairLine(repair, player.freezes)
+                  : "Your streak broke. A freeze covers the next day you miss."}
               </p>
               <FreezeShop held={player.freezes} xpToSpend={player.xpToSpend} />
             </div>
@@ -553,6 +557,15 @@ function WordTile({ word }: { word: WordOfTheDay }) {
       <ChevronIcon direction="right" className="h-5 w-5 shrink-0 text-ink-muted transition group-hover:translate-x-0.5" />
     </Link>
   );
+}
+
+/** What buying freezes now would do for a broken streak. */
+function repairLine(repair: { missed: number; streak: number }, held: number) {
+  const need = repair.missed - held;
+  const missed = repair.missed === 1 ? "You missed yesterday." : `You missed the last ${repair.missed} days.`;
+  const buy = need > 1 ? `${need} freezes` : held > 0 ? "one more freeze" : "a freeze";
+  const them = repair.missed === 1 ? "it" : "them";
+  return `${missed} Buy ${buy} now to cover ${them} and get your ${repair.streak}-day streak back.`;
 }
 
 function DeckTile({ deck, delay }: { deck: DeckSummary; delay: number }) {

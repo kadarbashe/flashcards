@@ -15,6 +15,7 @@ import {
   type WeekDay,
 } from "@/lib/game";
 import { learnXp } from "@/lib/learn-db";
+import { MAX_FREEZES, openGap } from "@/lib/streak-freeze";
 import { readFreezes, settleFreezes } from "@/lib/streak-freeze-db";
 import { missXpLost, restoreXpSpent } from "@/lib/word-of-the-day-db";
 
@@ -31,6 +32,12 @@ export interface PlayerStats {
   freezes: number;
   /** The latest missed day a freeze covered, or null. */
   lastFrozenDay: string | null;
+  /**
+   * A broken streak that freezes bought now would bring back: how many days
+   * were missed since it was last kept, and how long the streak would be.
+   * Null when nothing is missed, or too many days were.
+   */
+  repair: { missed: number; streak: number } | null;
   level: number;
   /** XP inside the current level, and what the level takes in total. */
   levelInto: number;
@@ -122,6 +129,12 @@ export async function getPlayerStats(
   const freezes = await settleFreezes(bought, counts, goal, today);
   const streak = streakFrom(counts, today, goal, freezes.frozen);
   const level = levelFromXp(xp);
+  // Whatever gap is still open here is one the freezes held could not cover.
+  const gap = openGap({ counts, goal, today, frozen: freezes.frozen, limit: MAX_FREEZES });
+  const repair =
+    gap.length === 0
+      ? null
+      : { missed: gap.length, streak: streakFrom(counts, today, goal, new Set([...freezes.frozen, ...gap])).current };
 
   return {
     xp,
@@ -129,6 +142,7 @@ export async function getPlayerStats(
     xpToSpend: Math.max(0, xp - freezes.spent - restoreSpent),
     freezes: freezes.held.length,
     lastFrozenDay: [...freezes.frozen].sort().at(-1) ?? null,
+    repair,
     level: level.level,
     levelInto: level.into,
     levelNeeded: level.needed,

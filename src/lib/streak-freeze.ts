@@ -1,6 +1,7 @@
 /**
- * Streak freezes: bought with XP, held until a day ends without the goal, and
- * then spent on that day so the streak survives it.
+ * Streak freezes: bought with XP and spent on days that ended without the
+ * goal, so the streak survives them. One held ahead of time is spent as soon
+ * as such a day ends; one bought the day after a miss repairs it.
  *
  * Pure rules only, so they can be tested directly. Storing and buying live in
  * `streak-freeze-db.ts`.
@@ -27,13 +28,39 @@ export interface FreezeUse {
 }
 
 /**
+ * The days missed since the streak was last kept, oldest first: the gap that
+ * freezes can still close. Today is left out, as it is not over.
+ *
+ * Empty when nothing was missed, and when more than `limit` days were: the
+ * streak is then gone whatever is spent on it. Having no streak at all counts
+ * as too long a gap, as the walk back never finds a kept day.
+ */
+export function openGap(input: {
+  counts: ReadonlyMap<string, number>;
+  goal: number;
+  today: string;
+  frozen: ReadonlySet<string>;
+  limit: number;
+}): string[] {
+  const { counts, goal, today, frozen, limit } = input;
+  const kept = (day: string) => (counts.get(day) ?? 0) >= goal || frozen.has(day);
+
+  const missed: string[] = [];
+  for (let day = previousDay(today); !kept(day); day = previousDay(day)) {
+    missed.push(day);
+    if (missed.length > limit) return [];
+  }
+  return missed.reverse();
+}
+
+/**
  * Which held freezes to spend now, and on which missed days.
  *
- * The days missed since the streak was last kept (today aside, which is not
- * over) are covered all together or not at all: when the freezes held cannot
- * cover every one of them, the streak is gone either way, so they are kept for
- * the next one. A freeze covers the day it was bought and later days, never a
- * day missed before it was bought.
+ * The days missed since the streak was last kept are covered all together or
+ * not at all: when the freezes held cannot cover every one of them, the streak
+ * is gone either way, so they are kept for the next one. Any held freeze can
+ * cover any of those days, including ones missed before it was bought, which
+ * is how a freeze bought after a miss repairs it.
  */
 export function planFreezes(input: {
   counts: ReadonlyMap<string, number>;
@@ -42,30 +69,13 @@ export function planFreezes(input: {
   frozen: ReadonlySet<string>;
   held: readonly HeldFreeze[];
 }): FreezeUse[] {
-  const { counts, goal, today, frozen, held } = input;
-  const kept = (day: string) => (counts.get(day) ?? 0) >= goal || frozen.has(day);
+  const { held, ...rest } = input;
+  const missed = openGap({ ...rest, limit: held.length });
 
-  // Missed days, newest first, back to the last day the streak was kept. The
-  // walk stops as soon as there are more of them than freezes, which also
-  // covers having no streak at all.
-  const missed: string[] = [];
-  for (let day = previousDay(today); !kept(day); day = previousDay(day)) {
-    missed.push(day);
-    if (missed.length > held.length) return [];
-  }
-  if (missed.length === 0) return [];
-
-  // Oldest day first, oldest freeze first: the earliest freeze that may cover
-  // a day takes it, which leaves the later ones for the later days.
+  // The oldest freeze goes first, so the order they were bought in decides
+  // which one ends up on which day.
   const free = [...held].sort((a, b) => a.boughtDay.localeCompare(b.boughtDay) || a.id.localeCompare(b.id));
-  const uses: FreezeUse[] = [];
-  for (const day of missed.reverse()) {
-    const index = free.findIndex((freeze) => freeze.boughtDay <= day);
-    if (index === -1) return [];
-    uses.push({ id: free[index].id, day });
-    free.splice(index, 1);
-  }
-  return uses;
+  return missed.map((day, index) => ({ id: free[index].id, day }));
 }
 
 /** Why a freeze cannot be bought right now, or null when it can. */
