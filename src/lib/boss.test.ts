@@ -78,9 +78,9 @@ describe("bossStatus", () => {
 describe("pickBoss", () => {
   const first = () => 0;
 
-  it("needs three lapses", () => {
-    assert.equal(pickBoss([{ id: "a", lapses: 2 }], []), null);
-    assert.equal(pickBoss([{ id: "a", lapses: 3 }], []), "a");
+  it("needs one lapse", () => {
+    assert.equal(pickBoss([{ id: "a", lapses: 0 }], []), null);
+    assert.equal(pickBoss([{ id: "a", lapses: 1 }], []), "a");
   });
 
   it("picks the word that slipped most often", () => {
@@ -144,12 +144,38 @@ describe("bosses in the database", () => {
     );
   }
 
-  it("has no boss until a word has slipped three times, and says which is closest", async () => {
-    await seed([1, 2]);
+  it("has no boss until a word has slipped", async () => {
+    await seed([0, 0]);
     const screen = await getBossScreen("UTC", at("2026-11-02"));
     assert.equal(screen.boss, null);
-    assert.deepEqual(screen.closest, { front: "word-1", lapses: 2 });
+    assert.equal(screen.closest, null);
     assert.equal(await Boss.countDocuments(), 0);
+  });
+
+  it("makes a word the boss after a single slip", async () => {
+    await seed([0, 1]);
+    const screen = await getBossScreen("UTC", at("2026-11-02"));
+    assert.equal(screen.boss?.front, "word-1");
+    assert.equal(screen.boss?.lapses, 1);
+  });
+
+  it("does not offer a beaten boss as the closest word", async () => {
+    await seed([1]);
+    const card = await Card.findOne().lean();
+    await Boss.create({
+      startDay: "2026-10-20",
+      endDay: "2026-10-26",
+      cardId: card!._id,
+      deckId: card!.deckId,
+      front: card!.front,
+      back: card!.back,
+      lapses: 1,
+      defeatedOn: "2026-10-22",
+      xp: 150,
+    });
+    const screen = await getBossScreen("UTC", at("2026-11-02"));
+    assert.equal(screen.boss, null);
+    assert.equal(screen.closest, null);
   });
 
   it("brings the worst word as the boss, and keeps it all week", async () => {

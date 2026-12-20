@@ -40,7 +40,7 @@ export interface BossScreen {
   today: string;
   /** Null when no word has slipped often enough to be a boss. */
   boss: BossView | null;
-  /** With no boss: the word closest to becoming one. */
+  /** With no boss: the word closest to becoming one, among those that have not slipped enough yet. */
   closest: { front: string; lapses: number } | null;
   /** Newest first. */
   trophies: Trophy[];
@@ -148,7 +148,11 @@ export async function getBossScreen(timeZoneRaw: string, now: Date = new Date())
     Boss.countDocuments({ defeatedOn: null, endDay: { $lt: today } }),
     boss
       ? null
-      : Card.findOne({ lapses: { $gt: 0 } }).sort({ lapses: -1 }).select({ front: 1, lapses: 1 }).lean(),
+      : // A word past the bar with no boss is a beaten one, not a close one.
+        Card.findOne({ lapses: { $gt: 0, $lt: BOSS_MIN_LAPSES } })
+          .sort({ lapses: -1 })
+          .select({ front: 1, lapses: 1 })
+          .lean(),
   ]);
 
   return {

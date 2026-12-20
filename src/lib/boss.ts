@@ -1,8 +1,8 @@
 /**
- * Boss words: a word you keep forgetting comes back as a boss.
+ * Boss words: a word you forget comes back as a boss.
  *
- * A card that has lapsed three times or more -- learned, then forgotten in
- * review, again and again -- becomes a boss for a week. Once a day you face
+ * A card that has lapsed even once -- learned, then forgotten in review --
+ * becomes a boss for a week. Once a day you face
  * it: read the word, flip, and say honestly whether you knew it. Three days in
  * a row and it is beaten: it goes into the trophy case and pays out XP. A miss,
  * or a day without a fight, heals it back to full. A boss not beaten in its
@@ -17,13 +17,20 @@ import { addDays, daysBetween, previousDay } from "@/lib/game";
 import type { WordResult } from "@/lib/word-of-the-day";
 
 /** Lapses that make a word a boss. */
-export const BOSS_MIN_LAPSES = 3;
+export const BOSS_MIN_LAPSES = 1;
 /** Days in a row it must be known to be beaten, which are also its hearts. */
 export const BOSS_HEARTS = 3;
 /** How long a boss stays, in days. The next one comes the day after. */
 export const BOSS_DAYS = 7;
 /** XP for beating a boss: a little under a day's goal of answers. */
 export const BOSS_XP = 150;
+
+/** "once", "twice" or "3 times", for the screens that say how often a word must slip. */
+export function timesText(count: number): string {
+  if (count === 1) return "once";
+  if (count === 2) return "twice";
+  return `${count} times`;
+}
 
 export interface BossAnswer {
   day: string;

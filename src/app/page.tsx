@@ -31,7 +31,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { panel } from "@/components/ui";
 import { MIN_BLITZ_CARDS } from "@/lib/blitz";
-import { BOSS_HEARTS, BOSS_MIN_LAPSES } from "@/lib/boss";
+import { BOSS_HEARTS, BOSS_MIN_LAPSES, timesText } from "@/lib/boss";
 import { getBossScreen, type BossScreen } from "@/lib/boss-db";
 import { currentUserId } from "@/lib/current-user";
 import { cardCountLabel } from "@/lib/deck-limit";
@@ -360,7 +360,7 @@ function BossTile({ screen }: { screen: BossScreen }) {
   const waiting = status !== undefined && status.canFight && status.winnable;
 
   let headline = "No boss right now";
-  let detail = `Words you forget ${BOSS_MIN_LAPSES} times become bosses`;
+  let detail = `Words you forget ${timesText(BOSS_MIN_LAPSES)} become bosses`;
   if (boss && status) {
     if (status.phase === "defeated") {
       headline = `You beat “${boss.front}”`;

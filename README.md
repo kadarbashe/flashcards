@@ -388,9 +388,9 @@ same way freezes do, never off the level.
 
 ## Boss words
 
-A word you keep forgetting comes back as a boss. A card that has lapsed three
-times or more (learned, then forgotten in review) becomes the boss for seven
-days, the one that has slipped most often first. Once a day you fight it on
+A word you forget comes back as a boss. A card that has lapsed even once
+(learned, then forgotten in review) becomes the boss for seven days, the one
+that has slipped most often first. Once a day you fight it on
 `/boss`: read the word, flip, and say whether you knew it. Three days in a row
 beats it: it goes into the trophy case and is worth 150 XP. A miss, or a day
 without a fight, heals it back to three hearts. A boss not beaten in its seven

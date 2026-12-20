@@ -10,7 +10,7 @@ import { play } from "@/components/game/sound";
 import { ArrowIcon, BossIcon, FlipIcon, HeartIcon, StarIcon, TrophyIcon } from "@/components/icons";
 import { iconButton, panel, primaryButton } from "@/components/ui";
 import { optionText } from "@/lib/blitz";
-import { BOSS_DAYS, BOSS_HEARTS, BOSS_MIN_LAPSES, BOSS_XP, type BossStatus } from "@/lib/boss";
+import { BOSS_DAYS, BOSS_HEARTS, BOSS_MIN_LAPSES, BOSS_XP, timesText, type BossStatus } from "@/lib/boss";
 import type { BossScreen, BossView, Trophy } from "@/lib/boss-db";
 import { daysBetween, formatDay } from "@/lib/game";
 import type { WordResult } from "@/lib/word-of-the-day";
@@ -292,7 +292,7 @@ function NoBoss({ closest }: { closest: BossScreen["closest"] }) {
       <p className="mt-2 text-ink-muted">
         {closest
           ? `“${closest.front}” has slipped ${closest.lapses} ${closest.lapses === 1 ? "time" : "times"} in review. ${more} more and it becomes a boss.`
-          : `A word you forget ${BOSS_MIN_LAPSES} times in review becomes a boss. None has yet. Nice.`}
+          : `A word you forget ${timesText(BOSS_MIN_LAPSES)} in review becomes a boss. None is waiting. Nice.`}
       </p>
     </section>
   );
@@ -304,8 +304,8 @@ function Rules() {
       <h2 className="text-lg font-extrabold">How it works</h2>
       <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-muted">
         <li>
-          A word you have forgotten in review {BOSS_MIN_LAPSES} times or more comes back as a boss for {BOSS_DAYS}{" "}
-          days.
+          A word you have forgotten in review at least {timesText(BOSS_MIN_LAPSES)} comes back as a boss for{" "}
+          {BOSS_DAYS} days.
         </li>
         <li>Fight it once a day: flip the card and say honestly whether you knew it.</li>
         <li>

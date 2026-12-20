@@ -21,7 +21,7 @@ import {
   SwapIcon,
 } from "@/components/icons";
 import { panel, primaryButton } from "@/components/ui";
-import { BOSS_DAYS, BOSS_HEARTS, BOSS_MIN_LAPSES, BOSS_XP } from "@/lib/boss";
+import { BOSS_DAYS, BOSS_HEARTS, BOSS_MIN_LAPSES, BOSS_XP, timesText } from "@/lib/boss";
 import { COMBO_PAUSE_MS, DEFAULT_DAILY_GOAL, XP_PER_ANSWER } from "@/lib/game";
 import { DEFAULT_NEW_WORDS, LEARN_XP } from "@/lib/learn";
 import { FREEZE_COST, MAX_FREEZES } from "@/lib/streak-freeze";
@@ -315,7 +315,7 @@ export default function HelpPage() {
             Boss fight
           </h2>
           <p className="text-ink-muted">
-            A word you have forgotten in review {BOSS_MIN_LAPSES} times comes back as a boss for{" "}
+            A word you have forgotten in review at least {timesText(BOSS_MIN_LAPSES)} comes back as a boss for{" "}
             {BOSS_DAYS} days. Fight it once a day: flip it and say honestly whether you knew it. Know it{" "}
             {BOSS_HEARTS} days in a row to beat it, for {BOSS_XP} XP and a place in your trophy case. A
             miss, or a day you skip, heals it. Fights never change your schedule.
