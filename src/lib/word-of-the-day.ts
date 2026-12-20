@@ -3,8 +3,8 @@
  * as a single flashcard. You say whether you knew it, and the days you knew it
  * and the days you missed it are kept.
  *
- * The streak is about showing up: any answer keeps it, known or not. Not
- * knowing the word costs XP instead (`MISS_COST`).
+ * The streak is about showing up: any answer keeps it, known or not. Knowing
+ * the word earns XP (`KNEW_XP`), and not knowing it costs XP (`MISS_COST`).
  *
  * A day that went by without an answer can be restored: a restore card (three
  * a month, each paid for with XP) brings that day's word back to answer late.
@@ -26,6 +26,9 @@ export const NO_REPEAT_DAYS = 30;
 
 /** What restoring a missed day costs, in XP. */
 export const RESTORE_COST = 1000;
+
+/** What saying you knew the word earns, in XP. */
+export const KNEW_XP = 100;
 
 /** What saying you did not know the word costs, in XP. The streak is kept. */
 export const MISS_COST = 500;

@@ -146,7 +146,8 @@ export interface WeekInput {
   /** Cards made in the week. */
   added: number;
   videos: number;
-  words: ReadonlyArray<{ result: WordResult | null }>;
+  /** Word of the Day in the week, with the XP each known word earned. */
+  words: ReadonlyArray<{ result: WordResult | null; xp?: number }>;
   bosses: ReadonlyArray<{ front: string; xp: number }>;
   /** Words finished in Learn this week, with the XP each earned. */
   learnt: ReadonlyArray<{ xp: number }>;
@@ -171,6 +172,7 @@ export function summarizeWeek(input: WeekInput): Recap {
   }
   for (const boss of input.bosses) xp += boss.xp;
   for (const word of input.learnt) xp += word.xp;
+  for (const word of input.words) xp += word.xp ?? 0;
 
   const days: RecapDay[] = Array.from({ length: 7 }, (_, index) => {
     const day = addDays(monday, index);

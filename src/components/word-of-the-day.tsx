@@ -24,6 +24,7 @@ import { optionText } from "@/lib/blitz";
 import { daysBetween, formatDay } from "@/lib/game";
 import {
   cannotRestore,
+  KNEW_XP,
   MISS_COST,
   type CalendarDay,
   type RestoreCards,
@@ -55,7 +56,8 @@ function restoredBadge(day: string) {
  * it, flip, and say honestly whether you knew it. One answer per day; the
  * record below counts the days you knew it and the days you did not.
  *
- * Any answer keeps the streak going. Not knowing the word costs XP instead.
+ * Any answer keeps the streak going. Knowing the word earns XP, and not
+ * knowing it costs XP.
  *
  * A missed day can be brought back with a restore card: it costs XP, and the
  * day's word takes the card's place to be answered late. Late answers keep a
@@ -83,6 +85,8 @@ export function WordOfTheDaySession({
   const [answers, setAnswers] = useState<Record<string, WordResult>>({});
   /** XP the misses on this visit took off, by day, once the server has said. */
   const [lost, setLost] = useState<Record<string, number>>({});
+  /** XP the known words on this visit earned, by day, once the server has said. */
+  const [gained, setGained] = useState<Record<string, number>>({});
   const [record, setRecord] = useState<WordRecord>(data.record);
   const [restores, setRestores] = useState<RestoreCards>(data.restores);
   const [xp, setXp] = useState(xpToSpend);
@@ -107,6 +111,7 @@ export function WordOfTheDaySession({
   const result = active ? resultOf(active) : null;
   const late = active?.restored ?? false;
   const activeLost = active ? (lost[active.day] ?? active.missCost) : 0;
+  const activeGained = active ? (gained[active.day] ?? active.xp) : 0;
 
   const show = useCallback(
     (word: DailyWordView) => {
@@ -157,6 +162,10 @@ export function WordOfTheDaySession({
           if (outcome.missCost > 0) {
             setLost((current) => ({ ...current, [day]: outcome.missCost }));
             setXp((value) => Math.max(0, value - outcome.missCost));
+          }
+          if (outcome.xp > 0) {
+            setGained((current) => ({ ...current, [day]: outcome.xp }));
+            setXp((value) => value + outcome.xp);
           }
         } else {
           takeBack(outcome.message);
@@ -313,7 +322,7 @@ export function WordOfTheDaySession({
 
           {!result && flipped && (
             <JudgeButtons
-              prompt={`Did you know it? Be honest. A miss costs ${MISS_COST} XP but keeps your streak.`}
+              prompt={`Did you know it? Be honest. Knowing it earns ${KNEW_XP} XP. A miss costs ${MISS_COST} XP but keeps your streak.`}
               disabled={saving}
               onAnswer={(choice) => void answer(choice)}
             />
@@ -327,12 +336,19 @@ export function WordOfTheDaySession({
                 result={result}
                 day={active.day}
                 lost={activeLost}
+                gained={activeGained}
                 streak={record.streak}
                 fresh={justAnswered}
                 onBack={backToToday}
               />
             ) : (
-              <ResultBanner result={result} lost={activeLost} streak={record.streak} fresh={justAnswered} />
+              <ResultBanner
+                result={result}
+                lost={activeLost}
+                gained={activeGained}
+                streak={record.streak}
+                fresh={justAnswered}
+              />
             ))}
         </>
       ) : (
@@ -387,15 +403,26 @@ function LostXp({ xp }: { xp: number }) {
   );
 }
 
+/** What knowing the word earned, under its banner's words. */
+function GainedXp({ xp }: { xp: number }) {
+  if (xp <= 0) return null;
+  return (
+    <p className="mt-2 text-lg font-extrabold text-good tabular-nums">+{xp.toLocaleString("en-US")} XP</p>
+  );
+}
+
 function ResultBanner({
   result,
   lost,
+  gained,
   streak,
   fresh,
 }: {
   result: WordResult;
   /** XP the miss took off. */
   lost: number;
+  /** XP knowing it earned. */
+  gained: number;
   streak: number;
   fresh: boolean;
 }) {
@@ -416,7 +443,7 @@ function ResultBanner({
             : "Come back tomorrow for a new word."
           : `${streak > 1 ? `You are still on ${streak} days in a row. ` : "It still counts for your streak. "}Read it once more, and come back tomorrow for a new word.`}
       </p>
-      {!knew && <LostXp xp={lost} />}
+      {knew ? <GainedXp xp={gained} /> : <LostXp xp={lost} />}
     </div>
   );
 }
@@ -426,6 +453,7 @@ function RestoredBanner({
   result,
   day,
   lost,
+  gained,
   streak,
   fresh,
   onBack,
@@ -434,6 +462,8 @@ function RestoredBanner({
   day: string;
   /** XP the miss took off. */
   lost: number;
+  /** XP knowing it earned. */
+  gained: number;
   streak: number;
   fresh: boolean;
   onBack: (() => void) | null;
@@ -454,7 +484,7 @@ function RestoredBanner({
           {`${name} counts again${streak > 1 ? `, and you are on ${streak} days in a row` : ""}. It keeps its restored mark.`}
           {!knew && " Read the word once more before you go."}
         </p>
-        {!knew && <LostXp xp={lost} />}
+        {knew ? <GainedXp xp={gained} /> : <LostXp xp={lost} />}
       </div>
       {onBack && (
         <button type="button" onClick={onBack} className={`${secondaryButton} w-full`}>
@@ -763,9 +793,9 @@ function RestoreSheet({
       </div>
 
       <p className="text-ink-muted">
-        The word comes back for you to answer now, and answering it puts the day back into your streak. Not
-        knowing it costs {MISS_COST} XP more. Either way the day keeps a restored mark, so it never looks like an
-        on-time answer.
+        The word comes back for you to answer now, and answering it puts the day back into your streak. Knowing
+        it earns {KNEW_XP} XP back, and not knowing it costs {MISS_COST} XP more. Either way the day keeps a
+        restored mark, so it never looks like an on-time answer.
       </p>
 
       <div className="grid grid-cols-2 gap-2.5">

@@ -94,11 +94,11 @@ describe("summarizeWeek", () => {
         answer({ day: "2026-11-03", at: 90_000_000, xp: 10, deckId: "d2" }),
       ],
       bosses: [{ front: "ubiquitous", xp: 150 }],
-      words: [{ result: "knew" }, { result: "missed" }, { result: null }],
+      words: [{ result: "knew", xp: 100 }, { result: "missed", xp: 0 }, { result: null }],
       previousAnswers: 2,
     });
     assert.equal(recap.answers, 3);
-    assert.equal(recap.xp, 185);
+    assert.equal(recap.xp, 285);
     assert.equal(recap.minutes, 1); // a card left open counts a minute at most
     assert.equal(recap.daysMet, 1);
     assert.deepEqual(

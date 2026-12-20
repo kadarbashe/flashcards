@@ -318,7 +318,8 @@ when a card comes back.
   run: x1.5 XP from 3 in a row, x2 from 6.
 - **Levels.** Level n needs 200 + 50(n-1) XP. Ranks go from Rookie to Sage.
   Beating a boss adds 150 XP on top of the answers, and each word finished in
-  Learn adds 30. Saying you did not know the Word of the Day takes 500 off.
+  Learn adds 30. Knowing the Word of the Day adds 100, and saying you did not
+  know it takes 500 off.
 - **Daily goal and streak.** A day counts when its answers reach the goal (20
   to start, set with - and + on the home screen). Only review answers count;
   Learn does not. Days in a row make the
@@ -361,6 +362,11 @@ unlike spending on freezes or restores. The cost is kept on the day's row
 before misses cost anything cost nothing. Only a day with no answer breaks the
 streak.
 
+**Knowing it earns XP.** Knew it adds 100 XP, a restored day's late answer
+included. Like the miss's cost it is kept on the day's row (`xp`), so words
+known before knowing paid anything earn nothing. It counts towards the level and
+the XP to spend, but not the daily goal, the same as Learn's XP.
+
 The pick for a day is saved, so it stays the same all day, and the word is
 copied onto that day's row so the history still reads right after a card is
 edited or deleted. Words from the last 30 days are not picked again while others
@@ -374,7 +380,7 @@ far as the calendar does (28 days), never before the first word was picked. A
 day the app was never opened gets a word picked when it is restored. Paying
 comes first, so a restore is never a free look at the meaning, and the list of
 earlier words hides the meaning of a day until it is answered. Answering it puts
-the day back in the streak; Missed it costs its 500 XP as well. Restored days wear a small
+the day back in the streak; Knew it earns its 100 XP and Missed it costs its 500 XP as well. Restored days wear a small
 clock badge, so they never pass for on-time answers: outlined on the calendar,
 and in the list with the day they were restored on. The restore is stored on the day's row (`restoredOn`, the
 day it was used, and `restoreCost`), and the XP comes off the XP to spend the

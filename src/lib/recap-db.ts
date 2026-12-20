@@ -74,7 +74,7 @@ export async function getRecap(
       .lean(),
     Card.find({ createdAt: { $gte: from, $lt: to } }).select({ createdAt: 1 }).lean(),
     Transcript.find({ updatedAt: { $gte: from, $lt: to } }).select({ videoId: 1, updatedAt: 1 }).lean(),
-    DailyWord.find({ day: { $gte: monday, $lte: sunday } }).select({ result: 1 }).lean(),
+    DailyWord.find({ day: { $gte: monday, $lte: sunday } }).select({ result: 1, xp: 1 }).lean(),
     Boss.find({ defeatedOn: { $gte: monday, $lte: sunday } }).sort({ defeatedOn: 1 }).select({ front: 1, xp: 1 }).lean(),
     Learning.find({ finishedOn: { $gte: monday, $lte: sunday } }).select({ xp: 1 }).lean(),
     Deck.find().select({ name: 1 }).lean(),
@@ -140,7 +140,7 @@ export async function getRecap(
     added: cards.filter((card) => card.createdAt && inWeek(card.createdAt)).length,
     videos: new Set(videos.filter((video) => video.updatedAt && inWeek(video.updatedAt)).map((video) => video.videoId))
       .size,
-    words: words.map((word) => ({ result: isWordResult(word.result) ? word.result : null })),
+    words: words.map((word) => ({ result: isWordResult(word.result) ? word.result : null, xp: word.xp ?? 0 })),
     bosses: bosses.map((boss) => ({ front: boss.front, xp: boss.xp ?? 0 })),
     learnt: learnt.map((word) => ({ xp: word.xp ?? 0 })),
     toughest: hardest && hardestCard ? { front: hardestCard.front, lapses: hardest.lapses } : null,

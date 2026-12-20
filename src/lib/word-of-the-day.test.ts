@@ -13,6 +13,7 @@ import { Card, DailyWord, Deck, ReviewLog } from "@/lib/db/models";
 import { getPlayerStats } from "@/lib/stats";
 import {
   cannotRestore,
+  KNEW_XP,
   MISS_COST,
   missCost,
   nextMonthStart,
@@ -294,23 +295,47 @@ describe("Word of the Day in the database", () => {
     );
   }
 
+  it("gives XP for knowing the word, keeps it on the day, and leaves the daily goal alone", async () => {
+    await seed(3);
+    const data = await getWordOfTheDay("UTC", now);
+    const knew = await answerWordOfTheDay(data.today?.day, "knew", "UTC", now);
+    assert.ok(knew.ok);
+    assert.equal(knew.xp, KNEW_XP);
+    assert.equal(knew.missCost, 0);
+    assert.equal((await getWordOfTheDay("UTC", now)).today?.xp, KNEW_XP);
+
+    const stats = await getPlayerStats("UTC", now);
+    assert.equal(stats.xp, KNEW_XP);
+    assert.equal(stats.xpToSpend, KNEW_XP);
+    assert.equal(stats.today, 0, "it is not a review answer");
+  });
+
+  it("gives nothing for a word known before knowing paid", async () => {
+    await seed(3);
+    const data = await getWordOfTheDay("UTC", now);
+    await DailyWord.updateOne({ day: data.today?.day }, { $set: { result: "knew" } });
+    assert.equal((await getPlayerStats("UTC", now)).xp, 0);
+  });
+
   it("takes XP for a miss, keeps the streak, and keeps the cost on the day", async () => {
     await seed(3);
     await earn(2500, "2026-10-31");
     const yesterday = await getWordOfTheDay("UTC", at("2026-10-31"));
     await answerWordOfTheDay(yesterday.today?.day, "knew", "UTC", at("2026-10-31"), 2500);
-    assert.equal((await getPlayerStats("UTC", now)).xp, 2500, "knowing it costs nothing");
+    const start = 2500 + KNEW_XP;
+    assert.equal((await getPlayerStats("UTC", now)).xp, start);
 
     const data = await getWordOfTheDay("UTC", now);
     const before = await getPlayerStats("UTC", now);
     const missed = await answerWordOfTheDay(data.today?.day, "missed", "UTC", now, before.xp);
     assert.ok(missed.ok);
     assert.equal(missed.missCost, MISS_COST);
+    assert.equal(missed.xp, 0, "a miss earns nothing");
     assert.equal(missed.record.streak, 2);
 
     const after = await getPlayerStats("UTC", now);
-    assert.equal(after.xp, 2500 - MISS_COST);
-    assert.equal(after.xpToSpend, 2500 - MISS_COST);
+    assert.equal(after.xp, start - MISS_COST);
+    assert.equal(after.xpToSpend, start - MISS_COST);
     assert.equal((await getWordOfTheDay("UTC", now)).today?.missCost, MISS_COST);
   });
 
@@ -355,6 +380,7 @@ describe("Word of the Day in the database", () => {
 
     const answered = await answerWordOfTheDay("2026-11-03", "knew", "UTC", today);
     assert.ok(answered.ok);
+    assert.equal(answered.xp, KNEW_XP, "a late answer earns the same");
     const day3 = answered.record.calendar.find((entry) => entry.day === "2026-11-03");
     assert.equal(day3?.result, "knew");
     assert.equal(day3?.restored, true);
@@ -415,13 +441,14 @@ describe("Word of the Day in the database", () => {
     await missedTwo();
     await earn(2500, "2026-11-04");
     const today = at("2026-11-05");
+    const earned = 2500 + 2 * KNEW_XP; // the reviews, and the two days known
     const before = await getPlayerStats("UTC", today);
-    assert.equal(before.xpToSpend, 2500);
+    assert.equal(before.xpToSpend, earned);
 
     assert.ok((await restoreWordDay("2026-11-03", before.xpToSpend, "UTC", today)).ok);
     const after = await getPlayerStats("UTC", today);
-    assert.equal(after.xpToSpend, 1500);
-    assert.equal(after.xp, 2500);
+    assert.equal(after.xpToSpend, earned - RESTORE_COST);
+    assert.equal(after.xp, earned);
     assert.equal(after.level, before.level);
   });
 });

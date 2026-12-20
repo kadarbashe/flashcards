@@ -25,7 +25,7 @@ import { BOSS_DAYS, BOSS_HEARTS, BOSS_MIN_LAPSES, BOSS_XP } from "@/lib/boss";
 import { COMBO_PAUSE_MS, DEFAULT_DAILY_GOAL, XP_PER_ANSWER } from "@/lib/game";
 import { DEFAULT_NEW_WORDS, LEARN_XP } from "@/lib/learn";
 import { FREEZE_COST, MAX_FREEZES } from "@/lib/streak-freeze";
-import { MISS_COST, RESTORE_COST, RESTORES_PER_MONTH } from "@/lib/word-of-the-day";
+import { KNEW_XP, MISS_COST, RESTORE_COST, RESTORES_PER_MONTH } from "@/lib/word-of-the-day";
 
 export const metadata: Metadata = { title: "How to play · Flashcards" };
 
@@ -244,8 +244,9 @@ export default function HelpPage() {
           <StarIcon className="h-9 w-9 text-gold" />
           <h2 className="text-lg font-extrabold">XP and levels</h2>
           <p className="text-ink-muted">
-            Each answer is {XP_PER_ANSWER} XP, and each word you finish in Learn is {LEARN_XP} XP.
-            Fill the bar to level up and climb the ranks, from Rookie to Sage.
+            Each answer is {XP_PER_ANSWER} XP, each word you finish in Learn is {LEARN_XP} XP, and
+            knowing the Word of the Day is {KNEW_XP} XP. Fill the bar to level up and climb the ranks,
+            from Rookie to Sage.
           </p>
         </section>
         <section className={`${panel} space-y-3`}>
@@ -291,8 +292,8 @@ export default function HelpPage() {
           Each day one word you have already learned comes back as a single card. Say it in your
           head, flip, then tap Knew it or Missed it (or swipe right or left). You get one answer a
           day. The days you knew it and the days you missed it are counted, with a streak for days
-          in a row you answered. Missed it keeps the streak going, but it costs{" "}
-          {MISS_COST} XP. Like Practice and Blitz, it never changes your schedule.
+          in a row you answered. Knew it earns {KNEW_XP} XP. Missed it keeps the streak going,
+          but it costs {MISS_COST} XP. Like Practice and Blitz, it never changes your schedule.
         </p>
         <p className="flex gap-2 text-ink-muted">
           <RestoreIcon className="mt-1 h-4 w-4 shrink-0 text-restore" />

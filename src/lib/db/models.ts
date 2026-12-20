@@ -302,6 +302,11 @@ const dailyWordSchema = new Schema(
      * cost XP.
      */
     missCost: { type: Number, default: 0, min: 0 },
+    /**
+     * The XP knowing the word earned, kept per row like the miss's cost. Zero
+     * when it was missed, and on words known before knowing earned XP.
+     */
+    xp: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true },
 );

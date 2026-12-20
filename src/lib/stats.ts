@@ -17,7 +17,7 @@ import {
 import { learnXp } from "@/lib/learn-db";
 import { MAX_FREEZES, openGap } from "@/lib/streak-freeze";
 import { readFreezes, settleFreezes } from "@/lib/streak-freeze-db";
-import { missXpLost, restoreXpSpent } from "@/lib/word-of-the-day-db";
+import { missXpLost, restoreXpSpent, wordXp } from "@/lib/word-of-the-day-db";
 
 /** Everything the HUD and the home screen show about the player. */
 export interface PlayerStats {
@@ -99,12 +99,13 @@ export async function getPlayerStats(
   const timeZone = safeTimeZone(timeZoneRaw);
   await connectToDatabase();
 
-  const [xpRows, beatenXp, learntXp, missLost, dayRows, goal, bought, restoreSpent] = await Promise.all([
+  const [xpRows, beatenXp, learntXp, knewXp, missLost, dayRows, goal, bought, restoreSpent] = await Promise.all([
     ReviewLog.aggregate<{ xp: number }>([
       { $group: { _id: null, xp: { $sum: { $ifNull: ["$xp", XP_PER_ANSWER] } } } },
     ]),
     bossXp(),
     learnXp(),
+    wordXp(),
     missXpLost(),
     ReviewLog.aggregate<{ _id: string; count: number }>([
       { $match: { reviewedAt: { $gte: new Date(now.getTime() - HISTORY_DAYS * DAY_MS) } } },
@@ -120,10 +121,10 @@ export async function getPlayerStats(
     restoreXpSpent(),
   ]);
 
-  // Learn's XP adds to the level but never to the day's answers: the goal and
-  // the streak stay about reviewing. A miss never takes more than there was,
-  // but an undo afterwards can, so XP stops at zero.
-  const xp = Math.max(0, (xpRows[0]?.xp ?? 0) + beatenXp + learntXp - missLost);
+  // Learn's and Word of the Day's XP add to the level but never to the day's
+  // answers: the goal and the streak stay about reviewing. A miss never takes
+  // more than there was, but an undo afterwards can, so XP stops at zero.
+  const xp = Math.max(0, (xpRows[0]?.xp ?? 0) + beatenXp + learntXp + knewXp - missLost);
   const counts = new Map(dayRows.map((row) => [row._id, row.count]));
   const today = dayKey(now, timeZone);
   const freezes = await settleFreezes(bought, counts, goal, today);
