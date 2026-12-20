@@ -185,7 +185,10 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(message.title || "Flashcards", {
       body: message.body || "",
       icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      // The status bar icon. Android keeps only its shape and paints that
+      // white, so it's the card in white on a clear background: the app icon,
+      // a solid square, came out as a plain white box.
+      badge: "/icons/badge-96.png",
       // One reminder at a time: a new one replaces the last instead of piling up.
       tag: "flashcards-reminder",
       renotify: true,
