@@ -147,7 +147,7 @@ src/app/
   watch/              a YouTube video with its transcript; tap words to keep them
   api/cron/reminders/ the evening reminder job, called by Vercel Cron
   api/speech/         a word's spoken clip, for the speaker on cards and the word sheet
-  manifest.ts, icons/ what makes the app installable
+  manifest.ts, icons/ what makes the app installable, and the reminder's status bar badge
 ```
 
 SM-2 is a pure `(card, button) -> card` function with `now` and the random
@@ -602,6 +602,12 @@ token, and answers 503 when it is not set.
 
 On iPhone, notifications need the app added to the Home Screen first (iOS 16.4
 or later).
+
+On Android the notification shows the app icon in colour, and a small icon in
+the status bar. Android keeps only that small icon's shape and paints it white,
+so it is its own image, `/icons/badge-96.png`: the card in white with the bolt
+cut out, on a clear background. The app icon there came out as a plain white
+square.
 
 ## Sound
 
